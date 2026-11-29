@@ -112,7 +112,9 @@ at a custom domain root and under a `github.io/<repo>/` subpath.
 
 ## Deployment
 
-GitHub Pages is served from the `gh-pages` branch:
+Pushing to `main` automatically triggers [Deploy to GitHub Pages](.github/workflows/pages.yml), which
+runs `pnpm test` and `pnpm build` and force-pushes `dist/` (plus `.nojekyll`) to the `gh-pages`
+branch. You can also publish manually from a local machine:
 
 ```bash
 pnpm build
@@ -120,7 +122,7 @@ pnpm publish:pages   # force-pushes dist/ (plus .nojekyll) to gh-pages
 ```
 
 Set it up once under **Settings → Pages → Source: Deploy from a branch → Branch: `gh-pages` /
-`(root)`**. Run the two commands again after each change.
+`(root)`**.
 
 The custom domain is `public/CNAME` (`jpntaxi.xn--3ckue.jp`, i.e. `jpntaxi.ソラ.jp`); Vite copies it
 into `dist/CNAME`. DNS points the apex domain at the Pages site through Cloudflare, which terminates
