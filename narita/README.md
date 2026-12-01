@@ -26,12 +26,12 @@ taxi logic.
 - **Arrival mode** – runway exit → stand. Exits are detected from the taxiway network, labelled with
   turn side (L/R) and distance from the threshold, and can be picked from the list or on the map.
   "Auto" prefers the AIP's designated speedy turn-offs.
-- **Departure mode** – stand → runway holding point, with the published entry (A1, A10, B1, B9) as default.
+- **Departure mode** – stand → runway holding point, with the published entry (A1, A10, B1, B8) as default.
 - **Runway configurations** – South wind (16R/16L) and North wind (34L/34R).
 - **Published taxi logic** – the four AIP Japan standard departure routes (ROUTE 7–10), the arrival
   flow from the AIP Taxiing Charts, and the designated turn-off taxiways.
-- **LVP mode** – CAT II/III low-visibility operations: runway 16R only, departures via A1/A2, arrivals
-  vacating via A6/A7, with an LVP notice and ATC-controlled stop-bar reminder.
+- **LVP mode** – CAT II/III low-visibility operations: runway 16R only, departures via W to A1/A2,
+  arrivals vacating via A7–A10, with an LVP notice and ATC-controlled stop-bar reminder.
 - **Gateway routing** – every route is required to pass one of the `GWY` apron gateways; the step list and the
   map mark the point where the aircraft leaves the outer taxiway system for the apron, with the Ramp Control /
   stop-bar reminder. Gateways are limited to 1.3 km from the stand, and a stand whose gateway cannot be
@@ -156,37 +156,35 @@ E, S and T directly, while the B taxiway itself runs along the north-west perime
 wind the aircraft typically vacates at the north end and crosses the central area to reach the
 terminal, which is why the central junctions (C, S, E, K) need extra care.
 
-T and S are the apron taxilanes that run along the terminal piers: they are for the last few hundred
-metres to a stand, not for crossing the airport. A long transit between apron areas belongs on the
-through taxiways **C** and **K**. The router charges T/S (including the numbered pier connectors
-T3–T10 and S1–S7) 2.2× once they are more than 650 m from both the stand and the runway end, so a
-distant movement moves onto C/K instead of running down the pier. This applies to every runway and
-both directions; `scripts/check-ts.ts` verifies that only short pier connectors remain.
+T, P, Q, R and S (north of S1) are interior apron taxilanes: they are for the last few hundred
+metres to a stand, not for crossing the airport. Long transits belong on the outer taxiways **A**,
+**W**, **C**, **K** and **B**. The router charges interior apron taxilanes 2.5× once they are more
+than 650 m from both the stand and the runway end, and keeps through-traffic out of the satellite
+apron (**U**) and eastern bypass (**L/F4/F5**).
 
-On the diagonal through section east of the piers (x > 700 m), C and K work as a one-way pair:
-north-east-bound movements prefer **C**, south-west-bound movements prefer **K**. The other parallel
-is charged 1.25× on that section, so the taxi follows the flow where a choice exists without being
-forced into a detour where the topology or a published route needs the other one.
+On the **C/K** parallel corridor, **S6** and **S7** split the corridor into South (`C2/K2 HOLD`)
+and North (`E2–E8`, `C1/K1 HOLD`) halves whose one-way directions follow AIP Japan RJAA AD 2.20
+§2.3–§2.12 (reversing between South wind 16 and North wind 34, and crossing over at **S6** in South
+wind / **S7** in North wind).
 
 ### Departures
 
 | Runway | Route system |
 | --- | --- |
-| 16R | A-side network to the 16R entry |
-| 16L | B-side network to the 16L entry |
-| 34L | A-side network to the 34L entry |
-| 34R | B-side network to the 34R entry (K/U/L → B9) |
+| 16R | ROUTE 7 (`K, S6, C, W, W7, A` → A1; LVP stays on `W` → A1/A2) |
+| 16L | ROUTE 9 (`A, K, S6, C, B` → B1) |
+| 34L | ROUTE 8 (`C, S7, K, A` → A10) |
+| 34R | ROUTE 10 (`A, S, C, S7, K` → B8) |
 
-Departures are not simply arrivals reversed: the named routes leave through fixed gateways and the
-central connectors (K, E, B, A, S, T, W) decide which way the aircraft joins the runway parallel
-taxiway.
+Departures are not simply arrivals reversed: each chart in RJAA AD 2.20 §2.3–§2.12 defines one-way
+flows across A, W, C, K and B so arrivals and departures stay separated.
 
 ### Low-visibility operations (LVP)
 
 The **LVP** switch in the panel selects the CAT II/III taxi routes from RJAA AD 2.20 §2.11/2.12 and
-AD 2.22 LVTO. In this mode only runway **16R** is offered; departures line up at **A1** (or A2 on
-request) and arrivals vacate at **A6/A7**. The result panel shows an LVP notice and the stop bars are
-treated as ATC-controlled: hold until cleared.
+AD 2.22 (III)/(IV). In this mode only runway **16R** is offered; departures stay on **W** (avoiding
+A south of A2) to line up at **A1/A2**, and arrivals vacate via **A7–A10** (A6 lights off). The
+result panel shows an LVP notice and the stop bars are treated as ATC-controlled: hold until cleared.
 
 ### Published departure routes
 
@@ -219,7 +217,7 @@ The AIP's designated speedy turn-offs are used for the "Auto" exit:
 | 16L | B6 (1 860 m), B7 (2 100 m) |
 | 34R | B4 (1 740 m), B2 (2 030 m) |
 
-Full-length entries are A1 (16R), A10 (34L), B1 (16L) and B9 (34R). Intersection departures remain
+Full-length entries are A1 (16R), A10 (34L), B1 (16L) and B8 (34R; B9 via L/GP-HOLD). Intersection departures remain
 available from the entry chips (e.g. A2 on 16R).
 
 ## Project layout

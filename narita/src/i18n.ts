@@ -18,8 +18,8 @@ const EXTRA = {
   gatewayMap: { en: "Gateway {g}", ja: "ゲート {g}" },
   lvp: { en: "Low visibility · CAT II/III", ja: "低視程運用 · CAT II/III" },
   lvpHint: {
-    en: "Runway 16R only · depart via A1/A2 · vacate via A6/A7",
-    ja: "16R のみ · 離場は A1/A2 · 離脱は A6/A7",
+    en: "Runway 16R only · depart via A1/A2 · vacate via A7–A10",
+    ja: "16R のみ · 離場は A1/A2 · 離脱は A7–A10",
   },
   lvpNotice: {
     en: "LVP in force: CAT II/III taxi routes. Stop bars are ATC-controlled — hold until cleared.",

@@ -53,6 +53,7 @@ const pts = osm.filter((e): e is OsmNode => e.type === "node");
 // Graph
 const nodeXY: [number, number][] = [];
 const osmToIdx = new Map<number, number>();
+const xyToIdx = new Map<string, number>();
 const refs: string[] = [""];
 const refIdx = (r: string | undefined) => {
   const k = (r ?? "").trim();
@@ -65,7 +66,14 @@ const edges: Edge[] = [];
 const nodeOf = (osmId: number, lat: number, lon: number) => {
   let i = osmToIdx.get(osmId);
   if (i === undefined) {
-    i = nodeXY.push(toXY(lat, lon)) - 1;
+    const p = toXY(lat, lon);
+    // Weld duplicate OSM nodes at identical coordinates (e.g. split W, E5, U5, W3 ways).
+    const key = `${p[0]},${p[1]}`;
+    i = xyToIdx.get(key);
+    if (i === undefined) {
+      i = nodeXY.push(p) - 1;
+      xyToIdx.set(key, i);
+    }
     osmToIdx.set(osmId, i);
   }
   return i;
