@@ -122,9 +122,10 @@ for (const { a: p, b: q, r } of LINKS) {
   if (a >= 0 && b >= 0 && a !== b && !joined) edges.push([a, b, refIdx(r)]);
 }
 
-function projectToEdges(p: [number, number]) {
+function projectToEdges(p: [number, number], onlyRef?: number) {
   let best = { d: Infinity, e: -1, t: 0, q: [0, 0] as [number, number] };
-  edges.forEach(([a, b], ei) => {
+  edges.forEach(([a, b, r], ei) => {
+    if (onlyRef !== undefined && r !== onlyRef) return;
     const A = nodeXY[a], B = nodeXY[b];
     const dx = B[0] - A[0], dy = B[1] - A[1];
     const L2 = dx * dx + dy * dy || 1;
@@ -179,10 +180,31 @@ const addStand = (s: Stand, score: number) => {
   const prev = standsByRef.get(s.ref);
   if (!prev || prev.score < score) standsByRef.set(s.ref, { ...s, score });
 };
-const connect = (p: [number, number]) => {
-  const pr = projectToEdges(p);
-  if (pr.d > 160) return null;
+const connect = (p: [number, number], onlyRef?: number) => {
+  const pr = projectToEdges(p, onlyRef);
+  if (pr.d > (onlyRef !== undefined ? 210 : 160)) return null;
   return splitEdgeAt(pr.e, pr.t, pr.q);
+};
+// Bogus OSM nodes tagged ref=23/24 inside the 600 maintenance apron that shadow real T1 gates 23/24.
+const SKIP_STAND_NODES = new Set([3608901359, 3608901360]);
+// Node-only stands whose nearest edge is an outer taxiway across grass/boundary or a perpendicular
+// cross-lane; pin each to its actual AIP apron taxilane.
+const STAND_ENTRY_REF: Record<string, string> = {
+  "54L": "T",
+  "87": "P",
+  "100F": "P2", "105": "P2", "101": "P3", "103": "P3",
+  "164": "P2",
+  "191": "T", "191L": "T", "192": "T", "192R": "T",
+  "231C": "Q4", "232": "Q4",
+  "403": "P",
+  "421": "S", "421L": "S", "421R": "S", "422": "S", "422L": "S", "422R": "S",
+  "423": "S", "423L": "S", "423R": "S", "424": "S", "424L": "S", "424R": "S",
+  "425": "S", "425L": "S", "425R": "S", "426": "S", "426L": "S",
+  "505": "D3", "505L": "D3",
+  "508": "M", "509": "M", "510": "M", "511": "M", "512": "M",
+  "702": "D2", "707": "D2", "708": "D2", "710": "D2",
+  "805": "M", "806": "M", "808": "M",
+  "905": "N3",
 };
 
 for (const w of ways) {
@@ -208,9 +230,11 @@ for (const w of ways) {
 }
 for (const n of pts) {
   if (n.tags?.aeroway !== "parking_position" || !n.tags.ref) continue;
+  if (SKIP_STAND_NODES.has(n.id)) continue;
   if (standsByRef.has(n.tags.ref)) continue;
   const p = toXY(n.lat, n.lon);
-  const entry = connect(p);
+  const want = STAND_ENTRY_REF[n.tags.ref];
+  const entry = connect(p, want ? refIdx(want) : undefined);
   if (entry === null) continue;
   addStand({ ref: n.tags.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "", src: "node" }, 1);
 }

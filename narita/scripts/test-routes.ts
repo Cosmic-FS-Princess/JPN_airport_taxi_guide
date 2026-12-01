@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Airport } from "../src/airport.ts";
 import { plan } from "../src/plan.ts";
 import { FLOWS } from "../src/procedures.ts";
-import { maxReversal } from "../../src/shared/test-helpers.ts";
+import { graphLine, maxReversal } from "../../src/shared/test-helpers.ts";
 
 const ap = new Airport(JSON.parse(readFileSync(new URL("../src/data/rjaa.json", import.meta.url), "utf8")));
 const sample: Record<string, string> = { T1: "11", T2: "61", T3: "150", T2sat: "441", cargo: "710" };
@@ -19,7 +19,7 @@ for (const f of FLOWS) {
         const o = opts[0];
         if (!o.gateway) { failures++; console.log(`NO GATEWAY ${mode} ${rwy} ${g} ${ref}: ${o.summary}`); }
         if (o.missed.length) { failures++; console.log(`SKIPPED ${mode} ${rwy} ${ref}: ${o.missed}`); }
-        const r = maxReversal(o.line).degrees;
+        const r = maxReversal(graphLine(o.line, mode, ap.stand(ref)!)).degrees;
         if (r > 130) { failures++; console.log(`REVERSES ${mode} ${rwy} ${ref}: ${r.toFixed(0)}° ${o.summary}`); }
         if (o.length < 100) { failures++; console.log(`TOO SHORT ${mode} ${rwy} ${ref}: ${o.length}`); }
       }
@@ -61,6 +61,28 @@ for (const c of flowChecks) {
   for (const r of c.mustNotHave ?? []) if (refs.has(r)) { failures++; console.log(`FLOW FAIL ${c.label}: unexpected ${r} in ${o.summary}`); }
   if (c.exitIn && !c.exitIn.includes(o.exit?.ref ?? "")) { failures++; console.log(`FLOW FAIL ${c.label}: exit ${o.exit?.ref} not in ${c.exitIn}`); }
   if (c.entryIs && o.entry?.ref !== c.entryIs) { failures++; console.log(`FLOW FAIL ${c.label}: entry ${o.entry?.ref} !== ${c.entryIs}`); }
+}
+
+// Node-only stands pinned to their true AIP apron taxilane (never outer C/K/W/M1/H4 across grass).
+const expectedStandEntry: [string, string][] = [
+  ["54L", "T"], ["87", "P"], ["100F", "P2"], ["101", "P3"], ["105", "P2"], ["164", "P2"],
+  ["191", "T"], ["192", "T"], ["231C", "Q4"], ["232", "Q4"], ["403", "P"],
+  ["421", "S"], ["423", "S"], ["425", "S"], ["426", "S"],
+  ["505", "D3"], ["508", "M"], ["509", "M"], ["510", "M"], ["511", "M"], ["512", "M"],
+  ["702", "D2"], ["707", "D2"], ["710", "D2"], ["805", "M"], ["808", "M"], ["905", "N3"],
+];
+for (const [ref, wantRef] of expectedStandEntry) {
+  const s = ap.stand(ref);
+  const refs = s ? new Set(ap.out[s.entry].map((e) => ap.refs[ap.edgeRef[e]])) : new Set<string>();
+  if (!s || !refs.has(wantRef)) {
+    failures++;
+    console.log(`BAD ENTRY TAXILANE spot ${ref}: want ${wantRef}, got [${[...refs].join(",")}]`);
+  }
+}
+// Real T1 gates 23/24 sit in T1 (y > -200), not the 600 maintenance apron.
+for (const ref of ["23", "24"]) {
+  const s = ap.stand(ref);
+  if (!s || s.y < -200) { failures++; console.log(`MISPLACED GATE ${ref}: y=${s?.y}`); }
 }
 
 if (failures) {
