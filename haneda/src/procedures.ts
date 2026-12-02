@@ -1,6 +1,6 @@
 // Standard taxi logic for RJTT, after Kono_Hana,
 // "Tokyo International (Haneda) departure & arrival taxi overview"
-// (bilibili opus 780986004248985619).
+// (bilibili opus 780986004248985619) and AIP Japan RJTT AD 2.20.
 // `via` is the ordered list of taxiways after vacating / before lining up.
 // ATC instructions always take precedence.
 import type { Group } from "./airport.ts";
@@ -29,27 +29,53 @@ export interface Template {
   flows?: FlowId[];
   /** the published taxiways must be flown even when a direct line is shorter */
   strict?: boolean;
-  /** arrival: only for stands whose number is inside one of these inclusive ranges */
+  /** only for stands whose parsed number is inside one of these inclusive ranges */
   stands?: [number, number][];
 }
 type Table = Record<string, Partial<Record<Group, Template[]>>>;
 
+// Stand ranges (non-numeric stands are mapped in plan.ts: VN/VS -> 400, RU/WA -> 700).
+const T1_MAIN: [number, number][] = [[1, 34], [201, 214]];
+const T1_NORTH_B: [number, number][] = [[351, 366]];
+const T2_NORTH: [number, number][] = [[47, 55], [301, 344], [400, 402], [501, 509]];
+const T2_SOUTH: [number, number][] = [[56, 84], [601, 810]];
+const T2_EJ: [number, number][] = [[53, 84], [601, 810]];
+const T2_SOUTH_R: [number, number][] = [[69, 73], [601, 712]];
+
+const GP_HOLD_NOTE: Text = {
+  en: "Do not pass the GP HOLD line without clearance",
+  ja: "許可なく GP HOLD ラインを越えないこと",
+};
+const NIGHT_C1_NOTE: Text = {
+  en: "Night: Runway C single-runway operation via A to C1",
+  ja: "夜間 C 滑走路単独運用時 · A 経由で C1 へ",
+};
+const SA_T3_P_NOTE: Text = {
+  en: "Do not turn from P onto L before M (keeps clear of 22 arrivals)",
+  ja: "M より手前で P から L に入らないこと（22 到着機を避けるため）",
+};
+
 export const ARRIVALS: Table = {
   "34L": {
-    T1: [{ via: ["W"], side: "R" }, { via: ["A"], side: "R" }],
+    T1: [
+      { via: ["W"], side: "R", stands: T1_MAIN },
+      { via: ["A"], side: "R", stands: T1_MAIN },
+      { via: [], side: "R", stands: T1_NORTH_B, note: { en: "North remote stands (351–366)", ja: "北側スポット（351–366）" } },
+    ],
     T2: [
+      { via: ["A", "J", "R"], side: "R", stands: T2_NORTH },
       { via: ["A", "J", "E"], side: "R" },
-      { via: ["A", "J", "R"], side: "R" },
-      { via: ["A", "H"], side: "R", note: { en: "Stands on the south side of T2", ja: "T2 南側スポット" } },
+      { via: ["A", "H"], side: "R", stands: T2_SOUTH, note: { en: "Stands on the south side of T2", ja: "T2 南側スポット" } },
     ],
     T3: [{ via: [], side: "L", note: { en: "Turn left off the runway straight onto the T3 apron", ja: "左に離脱してそのまま T3 エプロンへ" } }],
   },
   "34R": {
-    // T1 arrivals: the north side is worked via K, the south side via G, and the
-    // shorter of the two is the one to fly
+    // T1 arrivals: north side via C -> K -> W/A, south side via C -> G -> W/A
     T1: [
       { via: ["C", "K", "W"], side: "L" },
+      { via: ["C", "K", "A"], side: "L" },
       { via: ["C", "G", "W"], side: "L" },
+      { via: ["C", "G", "A"], side: "L" },
     ],
     T2: [{ via: ["C"], side: "L" }],
     T3: [
@@ -58,82 +84,128 @@ export const ARRIVALS: Table = {
     ],
   },
   "22": {
-    // landing on 22: the south T1 stands (and the 2xx block beside them) turn off onto
-    // M and L and cross 16R on the nearest of L11 / L9 / L6 (L10 is a high-speed exit,
-    // not a taxiway); the north pier runs up B and crosses on A15
+    // Landing on 22: T1 turns off left via M, L and crosses 16R on L11 / L9 / L6 / L4;
+    // T2 turns off left via B, L15, A15, K -> E or R (T2 south may also use M, L -> L4 -> H).
     T1: [
-      { via: ["M", "L", "L11"], side: "L", stands: [[1, 34], [201, 214]], strict: true, note: { en: "Cross 16R on L11", ja: "L11 で 16R を横断" } },
-      { via: ["M", "L", "L9"], side: "L", stands: [[1, 34], [201, 214]], strict: true, note: { en: "Cross 16R on L9", ja: "L9 で 16R を横断" } },
-      { via: ["M", "L", "L6"], side: "L", stands: [[1, 34], [201, 214]], strict: true, note: { en: "Cross 16R on L6", ja: "L6 で 16R を横断" } },
-      { via: ["B", "L15", "A15", "K", "R"], side: "L", strict: true, stands: [[35, 200], [300, 350]], note: { en: "Cross 16R on A15", ja: "A15 で 16R を横断" } },
-      { via: ["B", "L15", "A15", "K", "R"], side: "L", strict: true, stands: [[401, 402]], note: { en: "Cross 16R on A15", ja: "A15 で 16R を横断" } },
-      { via: [], side: "L", stands: [[351, 366]], note: { en: "Direct to the T1 north pier", ja: "T1 北ウイングへ直接" } },
+      { via: ["M", "L", "L11"], side: "L", stands: T1_MAIN, strict: true, note: { en: "Cross 16R on L11", ja: "L11 で 16R を横断" } },
+      { via: ["M", "L", "L9"], side: "L", stands: T1_MAIN, strict: true, note: { en: "Cross 16R on L9", ja: "L9 で 16R を横断" } },
+      { via: ["M", "L", "L6"], side: "L", stands: T1_MAIN, strict: true, note: { en: "Cross 16R on L6", ja: "L6 で 16R を横断" } },
+      { via: ["M", "L", "L4"], side: "L", stands: T1_MAIN, strict: true, note: { en: "Cross 16R on L4", ja: "L4 で 16R を横断" } },
+      { via: [], side: "R", stands: T1_NORTH_B, note: { en: "Turn right onto T/Q for north remote stands", ja: "右に離脱して北側スポット（351–366）へ" } },
     ],
     T2: [
-      // the north-side T2 stands are worked via E rather than down R
-      { via: ["B", "L15", "A15", "K", "E"], side: "L", strict: true, note: { en: "Cross 16R on A15", ja: "A15 で 16R を横断" } },
+      { via: ["B", "L15", "A15", "K", "E"], side: "L", strict: true, note: { en: "Cross 16R on L15/A15, then via K and E", ja: "L15/A15 で 16R を横断後、K・E 経由" } },
+      { via: ["B", "L15", "A15", "K", "R"], side: "L", strict: true, stands: T2_NORTH, note: { en: "Cross 16R on L15/A15, then via K and R", ja: "L15/A15 で 16R を横断後、K・R 経由" } },
+      { via: ["M", "L", "L4", "H"], side: "L", strict: true, stands: T2_SOUTH, note: { en: "T2 south side · cross 16R on L4, then via H", ja: "T2 南側 · L4 で 16R を横断後、H 経由" } },
     ],
-    T3: [{ via: ["M", "L"], side: "L" }, { via: [], side: "L", note: { en: "T3 north-wing stands", ja: "T3 北ウイングのスポット" } }],
+    T3: [
+      { via: ["M", "L"], side: "L", stands: [[101, 134]] },
+      { via: [], side: "L", note: { en: "T3 north-wing stands", ja: "T3 北ウイングのスポット" } },
+    ],
   },
   "23": {
-    // landing on 23: the south stands are worked up R and then H, joining E if needed
-    T1: [{ via: ["R", "H"] }],
-    T2: [{ via: ["R", "H"] }],
-    T3: [{ via: ["R", "G", "A"], note: { en: "Cross 16R on A", ja: "A で 16R を横断" } }],
+    // Landing on 23: cross the bridge on R (ROUTE 5 = S-R-A).
+    // T1 via R, G, A/W or ROUTE 5 (S-R-A); T2 via R, H, E; T3 via R, G, A3 or ROUTE 5, A3.
+    T1: [
+      { via: ["R", "G", "W"], strict: true, note: { en: "Via R, G and W", ja: "R・G・W 経由" } },
+      { via: ["R", "G", "A"], strict: true, note: { en: "Via R, G and A", ja: "R・G・A 経由" } },
+      { via: ["R", "A"], strict: true, note: { en: "Via ROUTE 5 (S–R–A)", ja: "ROUTE 5（S–R–A）経由" } },
+    ],
+    T2: [
+      { via: ["R", "H", "E"], strict: true, stands: [[47, 68], [81, 84], [301, 344], [400, 402], [501, 509]] },
+      { via: ["R", "H"], strict: true, stands: [[69, 73]] },
+      { via: ["R"], strict: true, stands: [[601, 810]], note: { en: "East maintenance area via R", ja: "東側整備地区 · R 経由" } },
+    ],
+    T3: [
+      { via: ["R", "G", "A3", "L3"], strict: true, note: { en: "Via R, G and cross 16R on A3", ja: "R・G 経由、A3 で 16R を横断" } },
+      { via: ["R", "A", "A3", "L3"], strict: true, note: { en: "Via ROUTE 5 (S–R–A), cross 16R on A3", ja: "ROUTE 5（S–R–A）経由、A3 で 16R を横断" } },
+    ],
   },
   "16L": {
-    T1: [{ via: ["C", "G", "A"], side: "R" }, { via: ["C", "G", "W"], side: "R" }],
+    T1: [
+      { via: ["C", "G", "W"], side: "R" },
+      { via: ["C", "G", "A"], side: "R" },
+    ],
     T2: [{ via: ["C"], side: "R" }],
-    T3: [{ via: ["C", "G", "A3"], side: "R", note: { en: "Cross 16R on A3", ja: "A3 で 16R を横断" } }],
+    T3: [{ via: ["C", "G", "A3"], side: "R", strict: true, note: { en: "Cross 16R on A3", ja: "A3 で 16R を横断" } }],
   },
   "16R": {
     T1: [{ via: [], side: "L", note: { en: "Turn left off the runway straight onto the apron", ja: "左に離脱してそのままエプロンへ" } }],
-    T2: [{ via: ["A", "H", "E"], side: "L" }],
+    T2: [
+      { via: ["A", "H", "E"], side: "L", strict: true, stands: [[47, 68], [81, 84], [301, 344], [400, 402], [501, 509], [601, 810]] },
+      { via: ["A", "H"], side: "L", strict: true, stands: [[69, 73]] },
+    ],
     T3: [{ via: [], side: "R", note: { en: "Turn right off the runway straight onto the T3 apron", ja: "右に離脱してそのまま T3 エプロンへ" } }],
   },
 };
 
 export const DEPARTURES: Table = {
   "34R": {
-    T1: [{ via: ["H", "C"] }, { via: ["A"], entry: "C1", note: { en: "Night: Runway C single-runway operation", ja: "夜間 C 滑走路単独運用時" } }],
-    T2: [{ via: ["C"] }],
+    T1: [
+      { via: ["H", "C"], entry: "C2" },
+      { via: ["A", "C1"], entry: "C1", note: NIGHT_C1_NOTE },
+    ],
+    T2: [{ via: ["C"], entry: "C2" }],
     T3: [
-      { via: ["L4", "H", "C"], note: { en: "Cross 34L on L4", ja: "L4 で 34L を横断" } },
-      { via: ["A"], entry: "C1", note: { en: "Night: Runway C single-runway operation", ja: "夜間 C 滑走路単独運用時" } },
+      { via: ["L", "L4", "H", "C"], entry: "C2", note: { en: "Cross 34L on L4, then via H and C", ja: "L4 で 34L を横断後、H・C 経由" } },
+      { via: ["L", "L3", "A", "C1"], entry: "C1", note: NIGHT_C1_NOTE },
     ],
   },
   "05": {
+    // AIP RJTT AD 2.20 1.11: ROUTE 5 to RWY 05 = TWY A-R-S.
     T1: [
-      { via: ["W", "A"], note: { en: "Then join ROUTE5", ja: "その後 ROUTE5 に合流" } },
-      { via: ["H", "R"], note: { en: "Then join ROUTE5", ja: "その後 ROUTE5 に合流" } },
+      { via: ["W", "A", "R", "S"], entry: "D1", stands: T1_MAIN, note: { en: "Join ROUTE 5 (A–R–S)", ja: "ROUTE 5（A–R–S）に合流" } },
+      { via: ["H", "R", "S"], entry: "D1", note: { en: "Join ROUTE 5 (R–S) via H", ja: "H 経由で ROUTE 5（R–S）に合流" } },
     ],
-    T2: [{ via: ["E", "S"] }, { via: ["R"], note: { en: "T2 south side · join ROUTE5", ja: "T2 南側 · ROUTE5 に合流" } }],
-    T3: [{ via: ["L3"], note: { en: "Cross 34L on L3, then join ROUTE5", ja: "L3 で 34L を横断後 ROUTE5 に合流" } }],
+    T2: [
+      { via: ["E", "S"], entry: "D1" },
+      { via: ["R", "S"], entry: "D1", stands: T2_SOUTH_R, note: { en: "T2 south side · join ROUTE 5 (R–S)", ja: "T2 南側 · ROUTE 5（R–S）に合流" } },
+    ],
+    T3: [{ via: ["L", "L3", "A", "R", "S"], entry: "D1", note: { en: "Cross 34L on L3, then join ROUTE 5 (A–R–S)", ja: "L3 で 34L を横断後 ROUTE 5（A–R–S）に合流" } }],
   },
   "16L": {
-    T1: [{ via: ["W", "K", "C14"], entry: "C14" }],
+    T1: [
+      { via: ["W", "K", "C14"], entry: "C14", stands: T1_MAIN },
+      { via: ["K", "C14"], entry: "C14", stands: T1_NORTH_B },
+    ],
     T2: [
       { via: ["C", "C13"], entry: "C13" },
       { via: ["C", "C12"], entry: "C12", note: { en: "C12 available on request", ja: "C12 はリクエスト可" } },
     ],
-    T3: [{ via: ["L15", "A15", "K", "C14"], entry: "C14", note: { en: "Cross 34L on L15", ja: "L15 で 34L を横断" } }],
+    T3: [{ via: ["L15", "A15", "K", "C14"], entry: "C14", note: { en: "Cross 34L on L15, then via A15 and K (stay on P until M)", ja: "L15 で 34L を横断後、A15・K 経由（M まで P を走行）" } }],
   },
   "16R": {
-    T1: [{ via: ["A", "A14"], entry: "A14" }],
+    T1: [
+      { via: ["A", "A14"], entry: "A14", stands: T1_MAIN },
+      { via: ["A14"], entry: "A14", stands: T1_NORTH_B },
+    ],
     T2: [
-      { via: ["E", "J", "A14"], entry: "A14" },
-      { via: ["R", "J", "A14"], entry: "A14", note: { en: "T2 north side", ja: "T2 北側" } },
+      { via: ["E", "J", "A14"], entry: "A14", stands: T2_EJ },
+      { via: ["R", "J", "A14"], entry: "A14", stands: T2_NORTH, note: { en: "T2 north side", ja: "T2 北側" } },
     ],
     T3: [
-      { via: ["P", "M", "L", "L14"], entry: "L14", flows: ["SA"], note: { en: "Do not turn from P onto L before M (keeps clear of 22 arrivals)", ja: "M より手前で P から L に入らないこと（22 到着機を避けるため）" } },
-      { via: ["P", "B", "L15"], entry: "L15" },
+      { via: ["P", "M", "L", "L14"], entry: "L14", flows: ["SA"], note: SA_T3_P_NOTE },
+      { via: ["P", "B", "L15"], entry: "L15", flows: ["SA"], note: SA_T3_P_NOTE },
       { via: ["L", "L14"], entry: "L14", flows: ["SC"] },
+      { via: ["P", "B", "L15"], entry: "L15", flows: ["SC"] },
     ],
   },
   "22": {
-    T1: [{ via: ["B", "B13"], entry: "B13" }],
-    T2: [{ via: ["J", "R", "B14"], entry: "B14" }],
-    T3: [{ via: ["L15", "A15", "B"], note: { en: "Cross 16R on L15 · do not pass the GP HOLD line without clearance", ja: "L15 で 16R を横断 · 許可なく GP HOLD ラインを越えないこと" } }],
+    T1: [{ via: ["B", "B13"], entry: "B13", note: GP_HOLD_NOTE }],
+    T2: [
+      { via: ["E", "J", "R", "B14"], entry: "B14", stands: T2_SOUTH, note: GP_HOLD_NOTE },
+      { via: ["R", "B14"], entry: "B14", stands: T2_NORTH, note: GP_HOLD_NOTE },
+    ],
+    T3: [
+      {
+        via: ["L15", "A15", "B"],
+        entry: "B14",
+        note: {
+          en: "Cross 16R on L15 · do not pass the GP HOLD line without clearance",
+          ja: "L15 で 16R を横断 · 許可なく GP HOLD ラインを越えないこと",
+        },
+      },
+    ],
   },
 };
 
