@@ -1,9 +1,17 @@
-// Shared full-screen taxi guide UI controller used by all five airport pages.
-import type { Airport, XY } from "./airport.ts";
+// Shared full-screen taxi guide UI controller used by all six airport pages.
+import { toLocal, type Airport, type XY } from "./airport.ts";
 import type { I18nInstance, Lang, Text } from "./i18n.ts";
 import { MapView, type Basemap, type MapPoint } from "./map.ts";
 import { bestIndex, exitKey, type BasePlanOption, type BasePlanRequest } from "./plan.ts";
 import type { Step } from "./router.ts";
+import {
+  VATSIM_NEAR_AIRPORT_M,
+  VatsimTracker,
+  appendTrackPoint,
+  parseCid,
+  type VatsimPilot,
+  type VatsimState,
+} from "./vatsim.ts";
 
 export interface FlowDef<FlowId extends string> {
   id: FlowId;
@@ -201,6 +209,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       try { localStorage.setItem("jpn-taxi-guide-lang", state.lang); } catch { /* ignore */ }
       applyStaticText();
       map.refreshStandLabels();
+      renderVatsim();
       update(false);
     });
     segmented($("mode"), [{ v: "arr", label: t("arrival") }, { v: "dep", label: t("departure") }], state.mode, (v) => {
@@ -483,6 +492,259 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     };
   }
 
+  // ---------------- VATSIM live position ----------------
+  const VATSIM_STORE_KEY = "jpn-taxi-guide-vatsim";
+  const vatsimSection = document.createElement("section");
+  vatsimSection.className = "vatsim";
+  vatsimSection.setAttribute("aria-labelledby", "vatsim-title");
+  vatsimSection.innerHTML = `
+    <h2 id="vatsim-title" data-i18n="vatsim"></h2>
+    <form class="vatsim-form" id="vatsim-form" novalidate>
+      <label class="search vatsim-input">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 11.6 7.5 17 10.5v1.6L11.6 10.7 11.2 15l2.3 1.4v1.3L10 16.7l-3.5 1v-1.3L8.8 15 8.4 10.7 3 12.1v-1.6l5.4-3Z" fill="currentColor" stroke="none"/></svg>
+        <input id="vatsim-cid" type="text" inputmode="numeric" pattern="[0-9]*" data-i18n-placeholder="vatsimPlaceholder" autocomplete="off" />
+      </label>
+      <button type="submit" class="vatsim-btn" id="vatsim-btn"></button>
+    </form>
+    <div class="vatsim-status" id="vatsim-status" role="status" aria-live="polite" hidden></div>
+    <p class="hint" id="vatsim-hint" data-i18n="vatsimHint"></p>
+  `;
+  $("mode").insertAdjacentElement("afterend", vatsimSection);
+
+  const vatsimForm = $<HTMLFormElement>("vatsim-form");
+  const vatsimInput = $<HTMLInputElement>("vatsim-cid");
+  const vatsimBtn = $<HTMLButtonElement>("vatsim-btn");
+  const vatsimStatus = $("vatsim-status");
+  const vatsimHint = $("vatsim-hint");
+
+  let vatsimState: VatsimState = { status: "idle" };
+  let vatsimInvalid = false;
+  let vatsimLocalPos: XY | null = null;
+  let vatsimTrack: XY[] = [];
+  let vatsimTrackCallsign = "";
+  let ageTimer: ReturnType<typeof setInterval> | null = null;
+  let autoCenterPending = false;
+
+  const saveVatsim = (cid: string, active: boolean) => {
+    try { localStorage.setItem(VATSIM_STORE_KEY, JSON.stringify({ cid, active })); } catch { /* ignore */ }
+  };
+
+  function formatRefreshAge(fetchedAt: number): string {
+    const sec = Math.max(0, Math.floor((Date.now() - fetchedAt) / 1000));
+    return sec >= 60 ? t("vatsimAgoMin", { m: Math.floor(sec / 60) }) : t("vatsimAgoSec", { s: sec });
+  }
+
+  function syncAgeTimer(fetchedAt: number | null) {
+    if (ageTimer !== null) {
+      clearInterval(ageTimer);
+      ageTimer = null;
+    }
+    if (fetchedAt === null) return;
+    ageTimer = setInterval(() => {
+      const ageEl = document.getElementById("vatsim-age");
+      if (ageEl) ageEl.textContent = formatRefreshAge(fetchedAt);
+    }, 1000);
+  }
+
+  function clearVatsimTrack() {
+    vatsimTrack = [];
+    vatsimTrackCallsign = "";
+  }
+
+  function centerOnAircraft() {
+    if (!vatsimLocalPos) return;
+    layoutPad();
+    map.fitPoints([vatsimLocalPos], true, 650);
+  }
+  map.onAircraft = centerOnAircraft;
+
+  function formatPilotSummary(pilot: VatsimPilot, pos: XY, near: boolean, distM: number): { label: string; title: string } {
+    const id = pilot.callsign || `CID ${pilot.cid}`;
+    const hdg = `${String(pilot.heading).padStart(3, "0")}°`;
+    const parts = [id, `${pilot.groundspeed} kt`, `HDG ${hdg}`];
+    if (near && map.inGrid(pos)) parts.push(t("gridRef", { g: map.gridRef(pos) }));
+    else if (!near) parts.push(t("vatsimAway", { d: (distM / 1000).toFixed(distM < 100_000 ? 1 : 0) }));
+    const titleParts = [
+      pilot.aircraft ? `${id} (${pilot.aircraft})` : id,
+      `${pilot.groundspeed} kt`,
+      `HDG ${hdg}`,
+      `${pilot.altitude} ft`,
+    ];
+    if (near && map.inGrid(pos)) titleParts.push(t("gridRef", { g: map.gridRef(pos) }));
+    return { label: parts.join(" · "), title: titleParts.join(" · ") };
+  }
+
+  function updateVatsimButton() {
+    const activeCid = tracker.getCid();
+    const sameCid = activeCid !== null && parseCid(vatsimInput.value) === activeCid;
+    vatsimBtn.textContent = t(sameCid ? "vatsimStop" : "vatsimTrack");
+    vatsimBtn.classList.toggle("stop", sameCid);
+  }
+
+  function renderVatsim() {
+    updateVatsimButton();
+    if (vatsimInvalid) {
+      syncAgeTimer(null);
+      vatsimLocalPos = null;
+      map.setAircraft(null);
+      vatsimStatus.hidden = false;
+      vatsimHint.hidden = true;
+      vatsimStatus.innerHTML = `<span class="vatsim-dot error"></span><span class="vatsim-body"><span class="vatsim-msg">${esc(t("vatsimInvalidCid"))}</span></span>`;
+      return;
+    }
+    if (vatsimState.status === "idle") {
+      syncAgeTimer(null);
+      vatsimLocalPos = null;
+      map.setAircraft(null);
+      vatsimStatus.hidden = true;
+      vatsimHint.hidden = false;
+      return;
+    }
+    vatsimStatus.hidden = false;
+    vatsimHint.hidden = true;
+
+    if (vatsimState.status === "loading") {
+      syncAgeTimer(null);
+      vatsimLocalPos = null;
+      map.setAircraft(null);
+      vatsimStatus.innerHTML = `<span class="vatsim-dot loading"></span><span class="vatsim-body"><span class="vatsim-msg">${esc(t("vatsimLoading"))}</span></span>`;
+      return;
+    }
+    if (vatsimState.status === "offline") {
+      vatsimLocalPos = null;
+      autoCenterPending = false;
+      map.setAircraft(null);
+      const age = `<span class="vatsim-age" id="vatsim-age" aria-live="off">${esc(formatRefreshAge(vatsimState.fetchedAt))}</span>`;
+      vatsimStatus.innerHTML = `<span class="vatsim-dot offline"></span><span class="vatsim-body"><span class="vatsim-msg">${esc(t("vatsimOffline", { cid: vatsimState.cid }))}</span>${age}</span>`;
+      syncAgeTimer(vatsimState.fetchedAt);
+      return;
+    }
+
+    if (vatsimState.status === "error") {
+      const last = vatsimState.pilot;
+      if (last) {
+        const pos = toLocal(ap.data.origin, last.latitude, last.longitude);
+        const distM = Math.hypot(pos[0], pos[1]);
+        const near = distM <= VATSIM_NEAR_AIRPORT_M;
+        vatsimLocalPos = near ? pos : null;
+        if (near) {
+          const { title } = formatPilotSummary(last, pos, near, distM);
+          map.setAircraft({
+            at: pos,
+            heading: last.heading,
+            callsign: last.callsign || String(last.cid),
+            title,
+            stale: true,
+            track: vatsimTrack,
+          });
+        } else {
+          map.setAircraft(null);
+        }
+      } else {
+        vatsimLocalPos = null;
+        map.setAircraft(null);
+      }
+      const age = vatsimState.fetchedAt !== null
+        ? `<span class="vatsim-age" id="vatsim-age" aria-live="off">${esc(formatRefreshAge(vatsimState.fetchedAt))}</span>`
+        : "";
+      vatsimStatus.innerHTML = `<span class="vatsim-dot error"></span><span class="vatsim-body"><span class="vatsim-msg">${esc(t("vatsimError"))}</span>${age}</span>`;
+      syncAgeTimer(vatsimState.fetchedAt);
+      return;
+    }
+
+    const pilot = vatsimState.pilot;
+    const pos = toLocal(ap.data.origin, pilot.latitude, pilot.longitude);
+    const distM = Math.hypot(pos[0], pos[1]);
+    const near = distM <= VATSIM_NEAR_AIRPORT_M;
+    vatsimLocalPos = near ? pos : null;
+    const { label, title } = formatPilotSummary(pilot, pos, near, distM);
+    if (near) {
+      map.setAircraft({
+        at: pos,
+        heading: pilot.heading,
+        callsign: pilot.callsign || String(pilot.cid),
+        title,
+        track: vatsimTrack,
+      });
+      if (autoCenterPending) {
+        autoCenterPending = false;
+        centerOnAircraft();
+      }
+    } else {
+      autoCenterPending = false;
+      map.setAircraft(null);
+    }
+    const locateBtn = near
+      ? `<button type="button" class="vatsim-locate" id="vatsim-locate">${esc(t("vatsimLocate"))}</button>`
+      : "";
+    const age = `<span class="vatsim-age" id="vatsim-age" aria-live="off">${esc(formatRefreshAge(vatsimState.fetchedAt))}</span>`;
+    vatsimStatus.innerHTML = `<span class="vatsim-dot ${near ? "live" : "away"}"></span><span class="vatsim-body"><span class="vatsim-msg">${esc(label)}</span>${age}</span>${locateBtn}`;
+    syncAgeTimer(vatsimState.fetchedAt);
+    const btn = document.getElementById("vatsim-locate");
+    if (btn) btn.onclick = centerOnAircraft;
+  }
+
+  const tracker = new VatsimTracker((next) => {
+    vatsimState = next;
+    if (next.status === "idle" || next.status === "loading" || next.status === "offline") {
+      clearVatsimTrack();
+    } else if (next.status === "online") {
+      const pos = toLocal(ap.data.origin, next.pilot.latitude, next.pilot.longitude);
+      if (Math.hypot(pos[0], pos[1]) <= VATSIM_NEAR_AIRPORT_M) {
+        if (next.pilot.callsign !== vatsimTrackCallsign) {
+          vatsimTrackCallsign = next.pilot.callsign;
+          vatsimTrack = [pos];
+        } else {
+          vatsimTrack = appendTrackPoint(vatsimTrack, pos);
+        }
+      } else {
+        clearVatsimTrack();
+      }
+    }
+    renderVatsim();
+  });
+
+  vatsimInput.addEventListener("input", () => {
+    if (vatsimInvalid) {
+      vatsimInvalid = false;
+      renderVatsim();
+    } else {
+      updateVatsimButton();
+    }
+  });
+
+  vatsimForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const raw = vatsimInput.value.trim();
+    if (!raw) {
+      vatsimInvalid = false;
+      saveVatsim("", false);
+      tracker.stop();
+      return;
+    }
+    const cid = parseCid(raw);
+    if (cid === null) {
+      vatsimInvalid = true;
+      tracker.stop();
+      return;
+    }
+    vatsimInvalid = false;
+    if (tracker.getCid() === cid) {
+      saveVatsim(String(cid), false);
+      tracker.stop();
+      return;
+    }
+    vatsimInput.value = String(cid);
+    saveVatsim(String(cid), true);
+    autoCenterPending = true;
+    tracker.start(cid);
+  });
+
+  addEventListener("pagehide", () => {
+    syncAgeTimer(null);
+    tracker.dispose();
+  });
+
   // ---------------- map buttons ----------------
   $("zoom-in").onclick = () => map.zoomBy(1.6, undefined, undefined, true);
   $("zoom-out").onclick = () => map.zoomBy(1 / 1.6, undefined, undefined, true);
@@ -499,5 +761,17 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   map.fitAll(false);
   applyBasemap();
   update(false);
+  try {
+    const savedVatsim = JSON.parse(localStorage.getItem(VATSIM_STORE_KEY) ?? "null") as { cid?: unknown; active?: unknown } | null;
+    const savedCid = typeof savedVatsim?.cid === "string" ? parseCid(savedVatsim.cid) : null;
+    if (savedCid !== null) {
+      vatsimInput.value = String(savedCid);
+      if (savedVatsim?.active === true) {
+        autoCenterPending = !state.stand;
+        tracker.start(savedCid);
+      }
+    }
+  } catch { /* storage unavailable */ }
+  renderVatsim();
   if (state.stand) requestAnimationFrame(() => { lastRouteKey = ""; update(true); });
 }

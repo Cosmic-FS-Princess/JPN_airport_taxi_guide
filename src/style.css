@@ -164,6 +164,33 @@ button { font: inherit; color: inherit; }
 .exit-pin.selected text { fill: #fff; }
 .exit-pin:hover rect { stroke: var(--blue); stroke-width: 1.5px; }
 
+/* VATSIM live ownship marker & ground track */
+.vatsim-track-g { pointer-events: none; }
+.vatsim-track-g.stale { opacity: 0.55; }
+.vatsim-track-casing {
+  fill: none; stroke: var(--route-casing); stroke-width: 6; opacity: 0.75;
+  stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+}
+.vatsim-track {
+  fill: none; stroke: var(--green); stroke-width: 3; stroke-dasharray: 6 5; opacity: 0.9;
+  stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+}
+.vatsim-ac { cursor: pointer; }
+.vatsim-ac.stale { opacity: 0.6; }
+.vatsim-marker { transform: scale(var(--inv, 1)); transform-box: view-box; transform-origin: 0 0; }
+.vatsim-pulse { fill: var(--green); opacity: 0.24; transform-origin: 0 0; animation: vatsim-pulse 2.2s ease-out infinite; }
+@keyframes vatsim-pulse {
+  0% { transform: scale(0.8); opacity: 0.34; }
+  75% { transform: scale(1.8); opacity: 0; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+.vatsim-plane {
+  fill: var(--green); stroke: #fff; stroke-width: 2; stroke-linejoin: round; paint-order: stroke;
+  filter: drop-shadow(0 1px 2.5px rgba(0, 0, 0, 0.45));
+}
+.vatsim-tag rect { fill: var(--sign-bg); stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.75; }
+.vatsim-tag text { font: 700 10px var(--font-display); fill: #fff; text-anchor: middle; dominant-baseline: central; }
+
 /* GSI basemap */
 #map[data-base="pale"] .apron { opacity: 0.55; }
 #map[data-base="pale"] .terminal { opacity: 0.55; }
@@ -310,6 +337,36 @@ section h2 { margin: 0 0 8px 4px; font: 600 13px var(--font); color: var(--label
 .search svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
 .search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--label); min-width: 0; }
 .search input::placeholder { color: var(--label-2); }
+
+.vatsim-form { display: flex; align-items: center; gap: 6px; }
+.vatsim-input { flex: 1; min-width: 0; }
+.vatsim-btn {
+  flex: none; height: 36px; padding: 0 13px; border: 0; border-radius: 10px;
+  background: var(--blue); color: #fff; font: 600 13px var(--font); cursor: pointer;
+  transition: opacity 0.15s, background 0.15s, transform 0.1s;
+}
+.vatsim-btn:hover { opacity: 0.9; }
+.vatsim-btn:active { transform: scale(0.97); }
+.vatsim-btn.stop { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); }
+.vatsim-btn:focus-visible, .vatsim-locate:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 50%, transparent); outline-offset: 1px; }
+.vatsim-status {
+  display: flex; align-items: center; gap: 7px; margin-top: 8px; padding: 7px 10px;
+  border-radius: 10px; background: var(--card); font-size: 12.5px; line-height: 1.35;
+}
+.vatsim-status[hidden] { display: none; }
+.vatsim-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.vatsim-msg { font-variant-numeric: tabular-nums; color: var(--label); }
+.vatsim-age { font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.vatsim-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); }
+.vatsim-dot.live { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 24%, transparent); }
+.vatsim-dot.away { background: var(--blue); }
+.vatsim-dot.error { background: var(--orange); }
+.vatsim-dot.loading { background: var(--blue); opacity: 0.6; }
+.vatsim-locate {
+  flex: none; border: 0; border-radius: 999px; background: var(--fill); padding: 3px 9px;
+  font: 600 11.5px var(--font); color: var(--blue); cursor: pointer; transition: background 0.15s;
+}
+.vatsim-locate:hover { background: color-mix(in srgb, var(--blue) 14%, transparent); }
 
 .stands { margin-top: 10px; max-height: 196px; overflow-y: auto; border-radius: 12px; background: var(--card); padding: 4px 10px 10px; scrollbar-width: thin; }
 .stand-group h3 { position: sticky; top: 0; margin: 0; padding: 8px 2px 6px; font: 600 12px var(--font); color: var(--label-2); background: var(--card); z-index: 1; display: flex; justify-content: space-between; }
