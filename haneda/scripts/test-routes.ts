@@ -10,12 +10,13 @@ const ap = new Airport(JSON.parse(readFileSync(new URL("../src/data/rjtt.json", 
 const sample = { T1: "10", T2: "61", T3: "110" } as const;
 
 let failures = 0;
+const fail = (msg: string) => {
+  failures++;
+  console.log(`  BAD ${msg}`);
+};
 const check = (o: PlanOption, label: string) => {
   const r = maxReversal(o.line).degrees;
-  if (r > 130) {
-    failures++;
-    console.log(`  BAD ${label}: reverses ${r.toFixed(0)}° — ${o.summary}`);
-  }
+  if (r > 130) fail(`${label}: reverses ${r.toFixed(0)}° — ${o.summary}`);
 };
 
 for (const f of FLOWS) {
@@ -40,25 +41,77 @@ for (const f of FLOWS) {
   }
 }
 
+// Stand group sanity: T2 north stands (47-53, 401-402, 501-508, VN) sit on T2 side.
+for (const ref of ["47", "53", "401", "505", "VN"]) {
+  if (ap.stand(ref)?.group !== "T2") fail(`stand ${ref} expected T2, got ${ap.stand(ref)?.group}`);
+}
+
 // L12 is the rapid exit from 34L: the clearance keeps the aircraft on L12 to
 // the end of the taxiway at L (the direction of the red arrow), not across the
 // shorter connector onto L11.
 const l12 = plan(ap, { mode: "arr", flow: "N", runway: "34L", stand: "141", point: "L12L" })[0];
 const l12refs = l12?.steps.map((s) => s.ref).filter(Boolean) ?? [];
 if (!l12 || l12refs[0] !== "L12" || l12refs[1] !== "L" || l12refs.includes("L11") || l12.steps[0].length < 300) {
-  failures++;
-  console.log(`  BAD L12 runout: ${l12?.summary ?? "no route"}`);
+  fail(`L12 runout: ${l12?.summary ?? "no route"}`);
 }
 
-// T3 arrivals on 34R cross 34L on A15 or A3; they are never routed down J.
+// T3 arrivals on 34R cross 34L on A15 or A3; they are never routed down J or H.
 const t3 = plan(ap, { mode: "arr", flow: "N", runway: "34R", stand: "114", point: "C11L" });
-const t3bad = t3.find((o) => o.steps.some((s) => s.ref === "J"));
-if (!t3.length || t3bad) {
-  failures++;
-  console.log(`  BAD T3 34R uses J: ${t3bad?.summary ?? "no route"}`);
+const t3bad = t3.find((o) => o.steps.some((s) => s.ref === "J" || s.ref === "H"));
+if (!t3.length || t3bad) fail(`T3 34R uses J/H: ${t3bad?.summary ?? "no route"}`);
+
+// North flow DEP 34R night single-runway option must reach real C1 via A.
+const c1Opt = plan(ap, { mode: "dep", flow: "N", runway: "34R", stand: "10", point: "C1" })[0];
+if (!c1Opt || c1Opt.entry?.ref !== "C1" || !c1Opt.steps.some((s) => s.ref === "A")) {
+  fail(`N DEP 34R C1: ${c1Opt?.summary ?? "no route"}`);
+}
+
+// North flow DEP 05 follows ROUTE 5 (A-R-S) / E-S, not D early.
+const dep05T1 = plan(ap, { mode: "dep", flow: "N", runway: "05", stand: "10" })[0];
+if (!dep05T1 || !dep05T1.steps.some((s) => s.ref === "R") || !dep05T1.steps.some((s) => s.ref === "S")) {
+  fail(`N DEP 05 T1 ROUTE 5: ${dep05T1?.summary ?? "no route"}`);
+}
+
+// South flow A DEP 16R from T3: never turn from P onto L before M (y < 0).
+const sa16rT3 = plan(ap, { mode: "dep", flow: "SA", runway: "16R", stand: "110" });
+for (const o of sa16rT3) {
+  const earlyL = o.steps.find((s) => s.ref === "L" && s.at[1] < 0);
+  if (earlyL || o.missed.length) fail(`SA DEP 16R T3 enters L before M: ${o.summary}`);
+}
+
+// South flow A ARR 23: T1 uses R -> G / ROUTE 5 (never H); T2 uses R -> H -> E.
+const arr23T1 = plan(ap, { mode: "arr", flow: "SA", runway: "23", stand: "10" });
+if (!arr23T1.length || arr23T1.some((o) => o.steps.some((s) => s.ref === "H"))) {
+  fail(`SA ARR 23 T1 uses H: ${arr23T1.map((o) => o.summary).join(" | ")}`);
+}
+const arr23T2 = plan(ap, { mode: "arr", flow: "SA", runway: "23", stand: "61" })[0];
+if (!arr23T2 || !arr23T2.steps.some((s) => s.ref === "H") || !arr23T2.steps.some((s) => s.ref === "E")) {
+  fail(`SA ARR 23 T2 expects R->H->E: ${arr23T2?.summary ?? "no route"}`);
+}
+
+// South flow A ARR 22: T2 north uses K -> R/E; north remote 351 vacates right.
+const arr22T2N = plan(ap, { mode: "arr", flow: "SA", runway: "22", stand: "505" });
+if (!arr22T2N.some((o) => o.steps.some((s) => s.ref === "K") && o.steps.some((s) => s.ref === "R"))) {
+  fail(`SA ARR 22 T2 north 505: ${arr22T2N.map((o) => o.summary).join(" | ")}`);
+}
+const arr22N351 = plan(ap, { mode: "arr", flow: "SA", runway: "22", stand: "351" })[0];
+if (!arr22N351 || arr22N351.exit?.side !== "R") {
+  fail(`SA ARR 22 stand 351 expected right exit: ${arr22N351?.summary ?? "no route"}`);
+}
+
+// South flow C ARR 16L to T1/T3: never cuts through H before C -> G.
+const arr16lT1 = plan(ap, { mode: "arr", flow: "SC", runway: "16L", stand: "10" });
+if (!arr16lT1.length || arr16lT1.some((o) => o.steps.some((s) => s.ref === "H"))) {
+  fail(`SC ARR 16L T1 uses H: ${arr16lT1.map((o) => o.summary).join(" | ")}`);
+}
+
+// South flow C DEP 22 from T2: uses E -> J -> R -> B14 with GP HOLD note.
+const dep22T2 = plan(ap, { mode: "dep", flow: "SC", runway: "22", stand: "61" })[0];
+if (!dep22T2 || !dep22T2.steps.some((s) => s.ref === "J") || !dep22T2.steps.some((s) => s.ref === "R") || dep22T2.entry?.ref !== "B14") {
+  fail(`SC DEP 22 T2 expects E->J->R->B14: ${dep22T2?.summary ?? "no route"}`);
 }
 
 if (failures) {
-  console.log(`\n${failures} route(s) double back on themselves`);
+  console.log(`\n${failures} check(s) failed`);
   process.exitCode = 1;
 }

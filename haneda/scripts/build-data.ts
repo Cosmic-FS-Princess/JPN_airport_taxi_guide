@@ -72,15 +72,19 @@ const nodeOf = (osmId: number, lat: number, lon: number) => {
   return i;
 };
 
+// OSM omits ref="C1" on the curved fillet joining C1 to the south end of 16L/34R.
+const WAY_REF_OVERRIDES: Record<number, string> = { 500203590: "C1" };
+
 const drawWays: { r: string; k: string; w: number; p: number[] }[] = [];
 for (const w of ways) {
   const a = w.tags.aeroway;
   if (a !== "taxiway" && a !== "taxilane") continue;
-  const r = refIdx(w.tags.ref);
+  const ref = WAY_REF_OVERRIDES[w.id] ?? w.tags.ref;
+  const r = refIdx(ref);
   const idx = w.nodes.map((id, i) => nodeOf(id, w.geometry[i].lat, w.geometry[i].lon));
   for (let i = 1; i < idx.length; i++) if (idx[i] !== idx[i - 1]) edges.push([idx[i - 1], idx[i], r]);
   drawWays.push({
-    r: w.tags.ref ?? "",
+    r: ref ?? "",
     k: a,
     w: +(w.tags.width ?? 23) || 23,
     p: idx.flatMap((i) => nodeXY[i]),
@@ -210,24 +214,16 @@ for (const n of pts) {
   addStand({ ref: n.tags.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "", src: "node" }, 1);
 }
 
-// terminal area classification (geometry based)
-const side = (rw: (typeof runways)[number], p: [number, number]) =>
-  (rw.p1[0] - rw.p0[0]) * (p[1] - rw.p0[1]) - (rw.p1[1] - rw.p0[1]) * (p[0] - rw.p0[0]);
-const rwA = runways[0], rwC = runways[1];
-const T1T2_SPLIT_X = toXY(ORIGIN.lat, 139.7876)[0];
+// terminal area classification along the 16R/34L runway axis:
+// west of 16R/34L = T3; east of 16R/34L, within 800 m = T1 (1-34, 201-214, 351-366),
+// beyond 800 m = T2 (47-84, 301-344, 401-509, 601-810, VN/VS, RU/WA).
+const rwA = runways[0];
+const rwALen = dist(rwA.p0, rwA.p1);
+const crossA = (p: [number, number]) =>
+  ((rwA.p1[0] - rwA.p0[0]) * (p[1] - rwA.p0[1]) - (rwA.p1[1] - rwA.p0[1]) * (p[0] - rwA.p0[0])) / rwALen;
 for (const s of standsByRef.values()) {
-  const p: [number, number] = [s.x, s.y];
-  // 16R->34L heads SSE: positive cross product = east side
-  if (side(rwA, p) < 0) s.group = "T3";
-  else if (side(rwC, p) < 0) s.group = s.x < T1T2_SPLIT_X ? "T1" : "T2";
-  else s.group = "T2";
-}
-// stand 1 sits on the T1 pier even though it falls east of the geometric split,
-// and the 2xx stands beside it are worked from the same side
-for (const s of standsByRef.values()) {
-  const ref = s.ref;
-  const n = parseInt(ref, 10);
-  if (ref === "1" || (n >= 201 && n <= 214)) s.group = "T1";
+  const dEast = crossA([s.x, s.y]);
+  s.group = dEast < 0 ? "T3" : dEast < 800 ? "T1" : "T2";
 }
 
 // ---------- areas ----------
