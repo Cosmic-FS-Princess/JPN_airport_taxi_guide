@@ -39,6 +39,7 @@ const tile2lat = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (
 
 export interface Bounds { x0: number; y0: number; x1: number; y1: number }
 export interface MapPoint { key: string; label: string; at: XY; anchor: XY }
+export interface MapAircraft { at: XY; heading: number; callsign: string; title: string; stale?: boolean; track?: XY[] }
 
 export interface MapLabels {
   altText: (summary: string) => string;
@@ -59,6 +60,7 @@ export class MapView {
   private overlay: SVGGElement;
   private pointsG: SVGGElement;
   private standsG: SVGGElement;
+  private aircraftG: SVGGElement;
   private rulers: HTMLElement;
   private tooltip: HTMLElement;
   private ap: Airport;
@@ -73,6 +75,7 @@ export class MapView {
   onStand: (ref: string) => void = () => {};
   onPoint: (key: string) => void = () => {};
   onAlt: (i: number) => void = () => {};
+  onAircraft: () => void = () => {};
 
   constructor(svg: SVGSVGElement, rulers: HTMLElement, tooltip: HTMLElement, ap: Airport, labels: MapLabels) {
     this.svg = svg;
@@ -96,6 +99,7 @@ export class MapView {
     this.overlay = el("g", {}, this.world);
     this.standsG = el("g", {}, this.world);
     this.pointsG = el("g", {}, this.world);
+    this.aircraftG = el("g", {}, this.world);
     this.drawGrid();
     this.drawBase(base);
     this.drawSigns(signs);
@@ -119,6 +123,10 @@ export class MapView {
     const c = Math.floor((p[0] - this.grid.x0) / CELL);
     const r = Math.floor((this.grid.y1 - p[1]) / CELL) + 1;
     return `${COLS[c] ?? "?"}${r}`;
+  }
+
+  inGrid(p: XY): boolean {
+    return p[0] >= this.grid.x0 && p[0] <= this.grid.x1 && p[1] >= this.grid.y0 && p[1] <= this.grid.y1;
   }
 
   // ---------- static layers ----------
@@ -276,6 +284,36 @@ export class MapView {
       el("text", {}, inner).textContent = p.label;
       g.addEventListener("click", (e) => { e.stopPropagation(); this.onPoint(p.key); });
     }
+  }
+
+  setAircraft(aircraft: MapAircraft | null) {
+    this.aircraftG.replaceChildren();
+    if (!aircraft) return;
+    if (aircraft.track && aircraft.track.length >= 2) {
+      const trackD = poly(aircraft.track);
+      const trackG = el("g", { class: `vatsim-track-g${aircraft.stale ? " stale" : ""}` }, this.aircraftG);
+      el("path", { d: trackD, class: "vatsim-track-casing" }, trackG);
+      el("path", { d: trackD, class: "vatsim-track" }, trackG);
+    }
+    const g = el("g", {
+      transform: `translate(${pt(aircraft.at)})`,
+      class: `vatsim-ac${aircraft.stale ? " stale" : ""}`,
+    }, this.aircraftG);
+    const marker = el("g", { class: "vatsim-marker" }, g);
+    el("circle", { r: 13, class: "vatsim-pulse" }, marker);
+    const iconG = el("g", { transform: `rotate(${aircraft.heading})` }, marker);
+    el("path", {
+      d: "M0,-12 L2,-5 L11,1 L11,3.5 L2,1 L1.5,7.5 L5,10 L5,12 L0,10.5 L-5,12 L-5,10 L-1.5,7.5 L-2,1 L-11,3.5 L-11,1 L-2,-5 Z",
+      class: "vatsim-plane",
+    }, iconG);
+    if (aircraft.callsign) {
+      const w = 12 + aircraft.callsign.length * 6.8;
+      const tag = el("g", { transform: "translate(0, 21)", class: "vatsim-tag" }, marker);
+      el("rect", { x: -w / 2, y: -8, width: w, height: 16, rx: 5 }, tag);
+      el("text", {}, tag).textContent = aircraft.callsign;
+    }
+    el("title", {}, g).textContent = aircraft.title;
+    g.addEventListener("click", (e) => { e.stopPropagation(); this.onAircraft(); });
   }
 
   setRoute(opts: BasePlanOption[], sel: number) {

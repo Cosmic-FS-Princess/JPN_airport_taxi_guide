@@ -79,6 +79,19 @@ export const COMMON_STRINGS = {
   zoomIn: { en: "Zoom in", ja: "拡大" },
   zoomOut: { en: "Zoom out", ja: "縮小" },
   fitAll: { en: "Show whole airport", ja: "空港全体を表示" },
+  vatsim: { en: "VATSIM live position", ja: "VATSIM 現在位置" },
+  vatsimPlaceholder: { en: "VATSIM CID, e.g. 1234567", ja: "VATSIM CID（例: 1234567）" },
+  vatsimTrack: { en: "Track", ja: "追跡" },
+  vatsimStop: { en: "Stop", ja: "停止" },
+  vatsimLocate: { en: "Locate", ja: "位置へ" },
+  vatsimLoading: { en: "Fetching VATSIM position…", ja: "VATSIM の位置を取得中…" },
+  vatsimInvalidCid: { en: "Enter a numeric VATSIM CID.", ja: "数字の VATSIM CID を入力してください。" },
+  vatsimOffline: { en: "CID {cid} is not online as a pilot · retrying every 15s", ja: "CID {cid} は現在オンラインではありません · 15秒ごとに更新" },
+  vatsimError: { en: "Cannot reach VATSIM · retrying in 15s", ja: "VATSIM に接続できません · 15秒後に再試行" },
+  vatsimAway: { en: "{d} km from airport", ja: "空港から {d} km" },
+  vatsimAgoSec: { en: "Updated {s}s ago", ja: "{s}秒前に更新" },
+  vatsimAgoMin: { en: "Updated {m}m ago", ja: "{m}分前に更新" },
+  vatsimHint: { en: "Updates every 15s · tracks only your CID", ja: "15秒ごとに更新 · 入力した CID のみ表示" },
 } satisfies Record<string, Text>;
 
 export type CommonKey = keyof typeof COMMON_STRINGS;
