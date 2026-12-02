@@ -14,12 +14,12 @@ export default defineConfig({
     rollupOptions: {
       input: {
         chooser: fileURLToPath(new URL("./index.html", import.meta.url)),
-        haneda: fileURLToPath(new URL("./haneda/index.html", import.meta.url)),
-        narita: fileURLToPath(new URL("./narita/index.html", import.meta.url)),
-        rjoo: fileURLToPath(new URL("./rjoo/index.html", import.meta.url)),
-        rjbb: fileURLToPath(new URL("./rjbb/index.html", import.meta.url)),
-        roah: fileURLToPath(new URL("./roah/index.html", import.meta.url)),
-        rjcc: fileURLToPath(new URL("./rjcc/index.html", import.meta.url)),
+        rjtt: fileURLToPath(new URL("./airports/rjtt/index.html", import.meta.url)),
+        rjaa: fileURLToPath(new URL("./airports/rjaa/index.html", import.meta.url)),
+        rjoo: fileURLToPath(new URL("./airports/rjoo/index.html", import.meta.url)),
+        rjbb: fileURLToPath(new URL("./airports/rjbb/index.html", import.meta.url)),
+        roah: fileURLToPath(new URL("./airports/roah/index.html", import.meta.url)),
+        rjcc: fileURLToPath(new URL("./airports/rjcc/index.html", import.meta.url)),
       },
     },
   },

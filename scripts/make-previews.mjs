@@ -11,45 +11,45 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const AIRPORTS = [
   {
-    key: "haneda",
-    file: "haneda/src/data/rjtt.json",
+    key: "rjtt",
+    file: "airports/rjtt/src/data/rjtt.json",
     // a standard arrival drawn on the preview: 34L -> T3 stand 110
     plan: { mode: "arr", flow: "N", runway: "34L", stand: "110" },
   },
   {
-    key: "narita",
-    file: "narita/src/data/rjaa.json",
+    key: "rjaa",
+    file: "airports/rjaa/src/data/rjaa.json",
     // a standard arrival drawn on the preview: 16R -> T2 stand 61
     plan: { mode: "arr", flow: "S", runway: "16R", stand: "61" },
   },
   {
     key: "rjoo",
-    file: "rjoo/src/data/rjoo.json",
+    file: "airports/rjoo/src/data/rjoo.json",
     // a standard arrival drawn on the preview: 14R -> Spot 15
     plan: { mode: "arr", flow: "S", runway: "14R", stand: "15" },
   },
   {
     key: "rjbb",
-    file: "rjbb/src/data/rjbb.json",
+    file: "airports/rjbb/src/data/rjbb.json",
     // a standard departure crossing the inter-island bridge: T1 Spot 20 -> 06L
     plan: { mode: "dep", flow: "N", runway: "06L", stand: "20" },
   },
   {
     key: "roah",
-    file: "roah/src/data/roah.json",
+    file: "airports/roah/src/data/roah.json",
     // a standard arrival from offshore Runway 2 across Runway 1: 36L -> Spot 25
     plan: { mode: "arr", flow: "N", runway: "36L", stand: "25" },
   },
   {
     key: "rjcc",
-    file: "rjcc/src/data/rjcc.json",
+    file: "airports/rjcc/src/data/rjcc.json",
     // a standard arrival on Runway B across Runway A: 01R -> Domestic Spot 9
     plan: { mode: "arr", flow: "N", runway: "01R", stand: "9" },
   },
 ];
 
 async function sampleRoute(key, data, request) {
-  const dir = new URL(`../${key}/src/`, import.meta.url);
+  const dir = new URL(`../airports/${key}/src/`, import.meta.url);
   const { Airport } = await import(new URL("airport.ts", dir).href);
   const { plan } = await import(new URL("plan.ts", dir).href);
   return plan(new Airport(data), request)[0]?.line ?? [];
