@@ -6,10 +6,6 @@ Full-screen taxi route guides for six major Japanese airports — **Haneda (RJTT
 
 Select a runway configuration, a runway, a stand and (optionally) a runway exit or entry point to draw the standard taxi route on a 500 m gridded airport map with turn-by-turn steps. The UI supports **English** and **Japanese**, and the chooser passes the selected language to each guide.
 
-![Airport chooser](docs/chooser.png)
-
-<img src="docs/chooser-mobile.png" alt="Airport chooser on a phone" width="320" />
-
 > For flight simulation only. Not for real-world navigation. ATC instructions always take precedence.
 
 ## Airports
