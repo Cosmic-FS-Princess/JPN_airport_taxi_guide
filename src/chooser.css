@@ -346,6 +346,10 @@ body.chooser {
   color: var(--label-3);
 }
 
+.chooser-footer::before {
+  display: none;
+}
+
 .chooser-footer p {
   margin: 0;
 }

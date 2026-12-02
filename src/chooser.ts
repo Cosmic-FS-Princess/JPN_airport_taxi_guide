@@ -63,6 +63,7 @@ const S = {
     en: "For flight simulation only. Not for real-world navigation — ATC instructions always take precedence.",
     ja: "フライトシミュレーター専用です。実際の航行には使用できません。常に管制指示が優先されます。",
   },
+  authorCredit: { en: "By", ja: "制作" },
   gsiCredit: { en: "GSI Tiles", ja: "地理院タイル" },
   repo: { en: "Source on GitHub", ja: "GitHub リポジトリ" },
 } satisfies Record<string, Text>;
