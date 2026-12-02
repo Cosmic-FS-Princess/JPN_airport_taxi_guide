@@ -1,0 +1,175 @@
+# .github/workflows/ci.yml
+# Runs on every PR and push to main.
+# Note: Let Renovate pin every `uses:` action to a full commit SHA after adding this file.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    name: DCO
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Signed-off-by on PR commits
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          missing=0
+          for sha in $(git rev-list "${base}..${head}"); do
+            if ! git log -1 --format=%B "$sha" \vert{} grep -qE '^Signed-off-by: .+ <.+@.+>$'; then
+              echo "::error::Commit ${sha} is missing Signed-off-by (use git commit -s)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --noEmit
+
+  test-routes:
+    name: test-routes (${{ matrix.airport }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        airport: [haneda, narita, rjoo, rjbb, roah, rjcc]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run "test:${{ matrix.airport }}"
+
+  test-diagnostics:
+    name: test-diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Run full sweep and loop diagnostics
+        run: |
+          {
+            echo "### Route Sweep & Loop Diagnostics"
+            echo '```text'
+            pnpm run test:extras
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  data-check:
+    name: data-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Rebuild airport data from OSM & navdata and verify no drift
+        run: |
+          for airport in haneda narita rjoo rjbb roah rjcc; do
+            pnpm run "data:${airport}"
+          done
+          git diff --exit-code -- '*/src/data/*.json'
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vite build
+
+      - name: Verify all 7 MPA entry points were built
+        run: |
+          for page in index.html haneda/index.html narita/index.html rjoo/index.html rjbb/index.html roah/index.html rjcc/index.html; do
+            test -s "dist/${page}" || { echo "::error::Missing build output dist/${page}"; exit 1; }
+          done
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Audit dependencies
+        run: pnpm audit --audit-level=high
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
