@@ -16,15 +16,15 @@ const S = {
     ja: "羽田・成田・伊丹・関西・那覇・新千歳、それぞれのガイドを用意しています。空港を選ぶと、標準の到着・出発タキシールート、離脱誘導路、エプロンゲート、ターンバイターンの指示を地図で確認できます。",
   },
   openGuide: { en: "Open guide", ja: "ガイドを開く" },
-  hanedaName: { en: "Haneda", ja: "羽田" },
-  hanedaCode: { en: "RJTT · Tokyo International", ja: "RJTT · 東京国際空港" },
-  hanedaDesc: {
+  rjttName: { en: "Haneda", ja: "羽田" },
+  rjttCode: { en: "RJTT · Tokyo International", ja: "RJTT · 東京国際空港" },
+  rjttDesc: {
     en: "Four runways on Tokyo Bay. North- and south-wind configurations, three terminals, and published exits and entries for every runway.",
     ja: "東京湾に広がる4本の滑走路。北風・南風の運用、3つのターミナル、滑走路ごとの離脱・進入点に対応しています。",
   },
-  naritaName: { en: "Narita", ja: "成田" },
-  naritaCode: { en: "RJAA · Narita International", ja: "RJAA · 成田国際空港" },
-  naritaDesc: {
+  rjaaName: { en: "Narita", ja: "成田" },
+  rjaaCode: { en: "RJAA · Narita International", ja: "RJAA · 成田国際空港" },
+  rjaaDesc: {
     en: "Parallel 16R/34R and 16L/34L. AIP Japan departure routes, apron gateways, and CAT II/III low-visibility taxiing.",
     ja: "16R/34R と 16L/34L の並行滑走路。AIP Japan の出発ルート、エプロンゲート、CAT II/III の低視程運用に対応しています。",
   },
@@ -133,7 +133,7 @@ function apply() {
     if (key && key in S) el.setAttribute("aria-label", S[key][lang]);
   }
   for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-airport]")) {
-    a.href = `./${a.dataset.airport}/?lang=${lang}`;
+    a.href = `./airports/${a.dataset.airport}/?lang=${lang}`;
   }
   renderLang();
 }
