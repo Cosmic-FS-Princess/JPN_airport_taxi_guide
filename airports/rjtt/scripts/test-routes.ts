@@ -45,6 +45,26 @@ for (const f of FLOWS) {
 for (const ref of ["47", "53", "401", "505", "VN"]) {
   if (ap.stand(ref)?.group !== "T2") fail(`stand ${ref} expected T2, got ${ap.stand(ref)?.group}`);
 }
+// AIP AD 2.8 stands added beyond OSM must exist, sit in the right terminal group and route cleanly.
+const aipAdded: [string, "T1" | "T2" | "T3"][] = [
+  ["23", "T1"], ["354", "T1"],
+  ["50R", "T2"], ["50L", "T2"], ["51R", "T2"], ["51L", "T2"], ["811", "T2"],
+  ["941", "T3"], ["942", "T3"], ["943", "T3"], ["944", "T3"], ["945", "T3"],
+];
+for (const [ref, group] of aipAdded) {
+  const s = ap.stand(ref);
+  if (!s || s.group !== group) fail(`AIP stand ${ref} expected ${group}, got ${s?.group ?? "missing"}`);
+  for (const f of FLOWS) {
+    for (const rwy of f.arr) {
+      const opts = plan(ap, { mode: "arr", flow: f.id, runway: rwy, stand: ref });
+      if (!opts.length) fail(`AIP stand ${ref} ${f.id} ARR ${rwy}: no route`);
+    }
+    for (const rwy of f.dep) {
+      const opts = plan(ap, { mode: "dep", flow: f.id, runway: rwy, stand: ref });
+      if (!opts.length) fail(`AIP stand ${ref} ${f.id} DEP ${rwy}: no route`);
+    }
+  }
+}
 
 // L12 is the rapid exit from 34L: the clearance keeps the aircraft on L12 to
 // the end of the taxiway at L (the direction of the red arrow), not across the
@@ -109,6 +129,18 @@ if (!arr16lT1.length || arr16lT1.some((o) => o.steps.some((s) => s.ref === "H"))
 const dep22T2 = plan(ap, { mode: "dep", flow: "SC", runway: "22", stand: "61" })[0];
 if (!dep22T2 || !dep22T2.steps.some((s) => s.ref === "J") || !dep22T2.steps.some((s) => s.ref === "R") || dep22T2.entry?.ref !== "B14") {
   fail(`SC DEP 22 T2 expects E->J->R->B14: ${dep22T2?.summary ?? "no route"}`);
+}
+
+// Stitched multi-segment / unshared lead-in stands must end at the stop bar (within 10 m of AD 2.8), not the fork.
+const stitchedChecks: [string, [number, number]][] = [
+  ["5R", [377.1, -969.0]], ["14", [141.9, -498.5]], ["54", [636.0, 253.8]], ["61", [707.2, -145.4]],
+  ["65", [847.6, -388.0]], ["68", [1081.5, -415.5]], ["81", [851.3, 32.1]], ["105F", [-748.9, -1275.5]],
+  ["123", [-771.6, -755.4]], ["134", [-763.3, -681.9]], ["901", [-2107.9, -109.6]], ["903", [-2024.9, 9.0]],
+];
+for (const [ref, adXY] of stitchedChecks) {
+  const s = ap.stand(ref);
+  const d = s ? Math.hypot(s.x - adXY[0], s.y - adXY[1]) : Infinity;
+  if (!s || d > 10) fail(`stitched stand ${ref} expected within 10 m of AD, got ${d.toFixed(1)} m`);
 }
 
 if (failures) {

@@ -38,8 +38,8 @@ type Table = Record<string, Partial<Record<Group, Template[]>>>;
 const T1_MAIN: [number, number][] = [[1, 34], [201, 214]];
 const T1_NORTH_B: [number, number][] = [[351, 366]];
 const T2_NORTH: [number, number][] = [[47, 55], [301, 344], [400, 402], [501, 509]];
-const T2_SOUTH: [number, number][] = [[56, 84], [601, 810]];
-const T2_EJ: [number, number][] = [[53, 84], [601, 810]];
+const T2_SOUTH: [number, number][] = [[56, 84], [601, 811]];
+const T2_EJ: [number, number][] = [[53, 84], [601, 811]];
 const T2_SOUTH_R: [number, number][] = [[69, 73], [601, 712]];
 
 const GP_HOLD_NOTE: Text = {
@@ -114,7 +114,7 @@ export const ARRIVALS: Table = {
     T2: [
       { via: ["R", "H", "E"], strict: true, stands: [[47, 68], [81, 84], [301, 344], [400, 402], [501, 509]] },
       { via: ["R", "H"], strict: true, stands: [[69, 73]] },
-      { via: ["R"], strict: true, stands: [[601, 810]], note: { en: "East maintenance area via R", ja: "東側整備地区 · R 経由" } },
+      { via: ["R"], strict: true, stands: [[601, 811]], note: { en: "East maintenance area via R", ja: "東側整備地区 · R 経由" } },
     ],
     T3: [
       { via: ["R", "G", "A3", "L3"], strict: true, note: { en: "Via R, G and cross 16R on A3", ja: "R・G 経由、A3 で 16R を横断" } },
@@ -132,7 +132,7 @@ export const ARRIVALS: Table = {
   "16R": {
     T1: [{ via: [], side: "L", note: { en: "Turn left off the runway straight onto the apron", ja: "左に離脱してそのままエプロンへ" } }],
     T2: [
-      { via: ["A", "H", "E"], side: "L", strict: true, stands: [[47, 68], [81, 84], [301, 344], [400, 402], [501, 509], [601, 810]] },
+      { via: ["A", "H", "E"], side: "L", strict: true, stands: [[47, 68], [81, 84], [301, 344], [400, 402], [501, 509], [601, 811]] },
       { via: ["A", "H"], side: "L", strict: true, stands: [[69, 73]] },
     ],
     T3: [{ via: [], side: "R", note: { en: "Turn right off the runway straight onto the T3 apron", ja: "右に離脱してそのまま T3 エプロンへ" } }],
