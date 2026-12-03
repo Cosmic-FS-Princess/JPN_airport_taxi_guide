@@ -7,11 +7,10 @@ import type { Step } from "./router.ts";
 import {
   VATSIM_NEAR_AIRPORT_M,
   VatsimTracker,
-  appendSnappedTrack,
+  appendTrackPoint,
   parseCid,
   type VatsimPilot,
   type VatsimState,
-  type VatsimTrack,
 } from "./vatsim.ts";
 
 export interface FlowDef<FlowId extends string> {
@@ -521,7 +520,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   let vatsimState: VatsimState = { status: "idle" };
   let vatsimInvalid = false;
   let vatsimLocalPos: XY | null = null;
-  let vatsimTrack: VatsimTrack | null = null;
+  let vatsimTrack: XY[] = [];
   let vatsimTrackCallsign = "";
   let ageTimer: ReturnType<typeof setInterval> | null = null;
   let autoCenterPending = false;
@@ -548,7 +547,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   }
 
   function clearVatsimTrack() {
-    vatsimTrack = null;
+    vatsimTrack = [];
     vatsimTrackCallsign = "";
   }
 
@@ -624,10 +623,9 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     if (vatsimState.status === "error") {
       const last = vatsimState.pilot;
       if (last) {
-        const rawPos = toLocal(ap.data.origin, last.latitude, last.longitude);
-        const distM = Math.hypot(rawPos[0], rawPos[1]);
+        const pos = toLocal(ap.data.origin, last.latitude, last.longitude);
+        const distM = Math.hypot(pos[0], pos[1]);
         const near = distM <= VATSIM_NEAR_AIRPORT_M;
-        const pos = near && vatsimTrack?.points.length ? vatsimTrack.points[vatsimTrack.points.length - 1] : rawPos;
         vatsimLocalPos = near ? pos : null;
         if (near) {
           const { title } = formatPilotSummary(last, pos, near, distM);
@@ -637,7 +635,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
             callsign: last.callsign || String(last.cid),
             title,
             stale: true,
-            track: vatsimTrack?.points,
+            track: vatsimTrack,
           });
         } else {
           map.setAircraft(null);
@@ -655,10 +653,9 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     }
 
     const pilot = vatsimState.pilot;
-    const rawPos = toLocal(ap.data.origin, pilot.latitude, pilot.longitude);
-    const distM = Math.hypot(rawPos[0], rawPos[1]);
+    const pos = toLocal(ap.data.origin, pilot.latitude, pilot.longitude);
+    const distM = Math.hypot(pos[0], pos[1]);
     const near = distM <= VATSIM_NEAR_AIRPORT_M;
-    const pos = near && vatsimTrack?.points.length ? vatsimTrack.points[vatsimTrack.points.length - 1] : rawPos;
     vatsimLocalPos = near ? pos : null;
     const { label, title } = formatPilotSummary(pilot, pos, near, distM);
     if (near) {
@@ -667,7 +664,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
         heading: pilot.heading,
         callsign: pilot.callsign || String(pilot.cid),
         title,
-        track: vatsimTrack?.points,
+        track: vatsimTrack,
       });
       if (autoCenterPending) {
         autoCenterPending = false;
@@ -696,9 +693,10 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       if (Math.hypot(pos[0], pos[1]) <= VATSIM_NEAR_AIRPORT_M) {
         if (next.pilot.callsign !== vatsimTrackCallsign) {
           vatsimTrackCallsign = next.pilot.callsign;
-          vatsimTrack = null;
+          vatsimTrack = [pos];
+        } else {
+          vatsimTrack = appendTrackPoint(vatsimTrack, pos);
         }
-        vatsimTrack = appendSnappedTrack(ap, vatsimTrack, pos, next.pilot.heading, next.pilot.groundspeed);
       } else {
         clearVatsimTrack();
       }
