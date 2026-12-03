@@ -5,12 +5,14 @@ import {
   VATSIM_DATA_URL,
   VATSIM_POLL_MS,
   VatsimTracker,
-  appendTrackPoint,
+  appendSnappedTrack,
   extractPilotByCid,
   fetchPilotByCid,
   parseCid,
+  snapToTaxiway,
   type VatsimState,
 } from "../src/shared/vatsim.ts";
+import type { XY } from "../src/shared/airport.ts";
 
 // 1. parseCid validation
 assert.equal(parseCid("1234567"), 1234567);
@@ -144,16 +146,84 @@ assert.equal(events[3]?.status === "online" && events[3].pilot.heading, 90);
 assert.ok(events.some((e) => e.status === "offline" && e.fetchedAt > 0), "offline response clears pilot and records fetchedAt");
 assert.equal(events[events.length - 1]?.status, "idle");
 
-// 6. appendTrackPoint: jitter skip, accumulation, cap, and teleport reset
-let trail = appendTrackPoint([], [0, 0]);
-assert.deepEqual(trail, [[0, 0]]);
-trail = appendTrackPoint(trail, [2, 2]); // < 4 m jitter skipped
-assert.deepEqual(trail, [[0, 0]]);
-trail = appendTrackPoint(trail, [30, 0], 3);
-trail = appendTrackPoint(trail, [60, 0], 3);
-trail = appendTrackPoint(trail, [90, 0], 3); // capped to latest 3 points
-assert.deepEqual(trail, [[30, 0], [60, 0], [90, 0]]);
-trail = appendTrackPoint(trail, [9000, 0], 3); // > 5 km teleport resets trail
-assert.deepEqual(trail, [[9000, 0]]);
+// 6. snapToTaxiway & appendSnappedTrack: centerline snap, heading tie-breaker, corner routing, airborne guard
+const mockXy: XY[] = [
+  [0, 0],     // 0: start of E-W taxiway
+  [100, 0],   // 1: 90° intersection
+  [100, 100], // 2: N-S taxiway north
+  [200, 0],   // 3: E-W taxiway east
+  [0, 200],   // 4: runway start
+  [200, 200], // 5: runway end
+];
+const mockEdges = [
+  0, 1, 1,
+  1, 2, 2,
+  1, 3, 1,
+  4, 5, 3,
+];
+const mockAdj = mockXy.map(() => [] as { to: number; ref: number; len: number }[]);
+for (let i = 0; i < mockEdges.length; i += 3) {
+  const a = mockEdges[i], b = mockEdges[i + 1], ref = mockEdges[i + 2];
+  const len = Math.hypot(mockXy[a][0] - mockXy[b][0], mockXy[a][1] - mockXy[b][1]);
+  mockAdj[a].push({ to: b, ref, len });
+  mockAdj[b].push({ to: a, ref, len });
+}
+const mockAp = {
+  xy: mockXy,
+  adj: mockAdj,
+  data: { edges: mockEdges } as unknown as {
+    origin: { lat: number; lon: number };
+    refs: string[];
+    nodes: number[];
+    edges: number[];
+    ways: { r: string; k: string; w: number; p: number[] }[];
+    runways: [];
+    aprons: number[][];
+    terminals: { n: string; p: number[] }[];
+    holds: { r: string; p: XY }[];
+    stands: [];
+  },
+  runwayNode: new Map<number, string>([
+    [4, "09/27"],
+    [5, "09/27"],
+  ]),
+};
+
+// Projects 10 m offset onto E-W taxiway centerline
+const snapped = snapToTaxiway(mockAp, [40, 10], 90, 15);
+assert.ok(snapped);
+assert.deepEqual(snapped.point, [40, 0]);
+
+// At intersection, heading north (0°) prefers N-S edge over slightly closer E-W edge
+const northSnap = snapToTaxiway(mockAp, [98, 4], 0, 12);
+assert.ok(northSnap);
+assert.equal(northSnap.a, 1);
+assert.equal(northSnap.b, 2);
+assert.deepEqual(northSnap.point, [100, 4]);
+
+// Beyond 35 m snap distance returns null (e.g. parked at distant gate / airborne)
+assert.equal(snapToTaxiway(mockAp, [50, 80], 90, 15), null);
+
+// High speed (> 80 kt) ignores taxiways, only snaps to runway centerline
+assert.equal(snapToTaxiway(mockAp, [40, 5], 90, 130), null);
+const rwySnap = snapToTaxiway(mockAp, [80, 208], 90, 130);
+assert.ok(rwySnap);
+assert.deepEqual(rwySnap.point, [80, 200]);
+
+// Corner-following track routes through intersection (100, 0) instead of cutting diagonally
+let snappedTrack = appendSnappedTrack(mockAp, null, [30, 8], 90, 15);
+assert.deepEqual(snappedTrack.points, [[30, 0]]);
+// Jitter < 4 m is ignored
+snappedTrack = appendSnappedTrack(mockAp, snappedTrack, [31, 9], 90, 0);
+assert.deepEqual(snappedTrack.points, [[30, 0]]);
+// Turn corner onto N-S taxiway -> includes corner vertex [100, 0]
+snappedTrack = appendSnappedTrack(mockAp, snappedTrack, [106, 60], 0, 15);
+assert.deepEqual(snappedTrack.points, [[30, 0], [100, 0], [100, 60]]);
+// Respects maxPoints cap
+const capped = appendSnappedTrack(mockAp, snappedTrack, [100, 95], 0, 15, 2);
+assert.deepEqual(capped.points, [[100, 60], [100, 95]]);
+// Teleport > 5 km resets trail
+const reset = appendSnappedTrack(mockAp, snappedTrack, [9000, 0], 90, 15);
+assert.deepEqual(reset.points, [[9000, 0]]);
 
 console.log("VATSIM unit tests passed.");

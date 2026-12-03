@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Client-side VATSIM v3 position tracker (no backend): polls the public
 // CORS-enabled data feed every 15 seconds and keeps only the target CID.
-import type { XY } from "./airport.ts";
+import { dist, type Airport, type XY } from "./airport.ts";
 
 export const VATSIM_DATA_URL = "https://data.vatsim.net/v3/vatsim-data.json";
 export const VATSIM_POLL_MS = 15_000;
 /** Show aircraft marker on the local airport map when within 25 km of the ARP. */
 export const VATSIM_NEAR_AIRPORT_M = 25_000;
-export const VATSIM_MAX_TRACK_POINTS = 120;
+export const VATSIM_MAX_TRACK_POINTS = 1500;
 const TRACK_MIN_STEP_M = 4;
 const TRACK_MAX_JUMP_M = 5_000;
+const SNAP_MAX_DIST_M = 35;
+const SNAP_HEADING_MIN_KT = 3;
+const SNAP_HEADING_PENALTY_M = 8;
+const SNAP_RUNWAY_ONLY_KT = 80;
+const SNAP_MAX_ROUTE_M = 2_500;
 
 export interface VatsimPilot {
   cid: number;
@@ -35,23 +40,219 @@ export type VatsimState =
   | { status: "offline"; cid: number; updatedAt: string | null; fetchedAt: number }
   | { status: "error"; cid: number; pilot: VatsimPilot | null; fetchedAt: number | null };
 
+export interface GraphSnap {
+  point: XY;
+  a: number;
+  b: number;
+  dist: number;
+}
+
+export interface VatsimTrack {
+  points: XY[];
+  lastRaw: XY;
+  lastSnap: GraphSnap | null;
+}
+
 /**
- * Append a new local position to the aircraft track, skipping tiny jitter steps
- * and resetting the trail if the aircraft teleports / slews across a huge gap.
+ * Snap a local airport position onto the nearest taxiway/runway graph segment
+ * within `maxDist` metres, preferring edges aligned with aircraft heading.
  */
-export function appendTrackPoint(
-  trail: readonly XY[],
-  next: XY,
-  maxPoints = VATSIM_MAX_TRACK_POINTS,
+export function snapToTaxiway(
+  ap: Pick<Airport, "xy" | "data" | "runwayNode">,
+  pos: XY,
+  headingDeg?: number,
+  groundspeedKt = 0,
+  maxDist = SNAP_MAX_DIST_M,
+): GraphSnap | null {
+  const edges = ap.data.edges;
+  const xy = ap.xy;
+  const runwayOnly = groundspeedKt > SNAP_RUNWAY_ONLY_KT;
+  const useHeading =
+    groundspeedKt >= SNAP_HEADING_MIN_KT && headingDeg !== undefined && Number.isFinite(headingDeg);
+  const hRad = useHeading ? (headingDeg * Math.PI) / 180 : 0;
+  const hx = Math.sin(hRad);
+  const hy = Math.cos(hRad);
+
+  let best: GraphSnap | null = null;
+  let bestScore = Infinity;
+
+  for (let i = 0; i < edges.length; i += 3) {
+    const a = edges[i];
+    const b = edges[i + 1];
+    if (runwayOnly && !(ap.runwayNode.has(a) && ap.runwayNode.has(b))) continue;
+    const pa = xy[a];
+    const pb = xy[b];
+    if (
+      pos[0] < Math.min(pa[0], pb[0]) - maxDist ||
+      pos[0] > Math.max(pa[0], pb[0]) + maxDist ||
+      pos[1] < Math.min(pa[1], pb[1]) - maxDist ||
+      pos[1] > Math.max(pa[1], pb[1]) + maxDist
+    ) {
+      continue;
+    }
+    const dx = pb[0] - pa[0];
+    const dy = pb[1] - pa[1];
+    const len2 = dx * dx + dy * dy;
+    const t =
+      len2 > 1e-9 ? Math.max(0, Math.min(1, ((pos[0] - pa[0]) * dx + (pos[1] - pa[1]) * dy) / len2)) : 0;
+    const px = pa[0] + dx * t;
+    const py = pa[1] + dy * t;
+    const d = Math.hypot(pos[0] - px, pos[1] - py);
+    if (d > maxDist) continue;
+
+    let score = d;
+    if (useHeading && len2 > 1e-6) {
+      const cos = Math.min(1, Math.abs(dx * hx + dy * hy) / Math.sqrt(len2));
+      score += (1 - cos) * SNAP_HEADING_PENALTY_M;
+    }
+    if (score < bestScore) {
+      bestScore = score;
+      best = { point: [px, py], a, b, dist: d };
+    }
+  }
+  return best;
+}
+
+/** Find a short taxiway centerline path between two snapped points on the graph. */
+function connectGraphSnaps(
+  ap: Pick<Airport, "xy" | "adj">,
+  prev: GraphSnap,
+  next: GraphSnap,
 ): XY[] {
-  if (!trail.length) return [next];
-  const prev = trail[trail.length - 1];
-  const d = Math.hypot(next[0] - prev[0], next[1] - prev[1]);
-  if (d < TRACK_MIN_STEP_M) return trail.slice();
-  if (d > TRACK_MAX_JUMP_M) return [next];
-  const out = trail.length >= maxPoints ? trail.slice(trail.length - maxPoints + 1) : trail.slice();
-  out.push(next);
-  return out;
+  if ((prev.a === next.a && prev.b === next.b) || (prev.a === next.b && prev.b === next.a)) {
+    return [next.point];
+  }
+  const straight = dist(prev.point, next.point);
+  if (straight < 1) return [];
+  const maxLen = Math.min(SNAP_MAX_ROUTE_M, Math.max(straight * 2.5, straight + 250));
+
+  const costs: number[] = [];
+  const nodes: number[] = [];
+  const push = (c: number, n: number) => {
+    let i = costs.length;
+    costs.push(c);
+    nodes.push(n);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (costs[p] <= c) break;
+      costs[i] = costs[p];
+      nodes[i] = nodes[p];
+      i = p;
+    }
+    costs[i] = c;
+    nodes[i] = n;
+  };
+  const pop = (): [number, number] | null => {
+    if (!costs.length) return null;
+    const out: [number, number] = [costs[0], nodes[0]];
+    const lc = costs.pop() as number;
+    const ln = nodes.pop() as number;
+    if (costs.length) {
+      const len = costs.length;
+      let i = 0;
+      for (;;) {
+        let m = 2 * i + 1;
+        if (m >= len) break;
+        if (m + 1 < len && costs[m + 1] < costs[m]) m++;
+        if (costs[m] >= lc) break;
+        costs[i] = costs[m];
+        nodes[i] = nodes[m];
+        i = m;
+      }
+      costs[i] = lc;
+      nodes[i] = ln;
+    }
+    return out;
+  };
+
+  const best = new Map<number, number>();
+  const parent = new Map<number, number>();
+  for (const s of [prev.a, prev.b]) {
+    const c = dist(prev.point, ap.xy[s]);
+    if (c < maxLen && c < (best.get(s) ?? Infinity)) {
+      best.set(s, c);
+      push(c, s);
+    }
+  }
+
+  let bestTotal = maxLen;
+  let bestEnd = -1;
+  const endCostA = dist(ap.xy[next.a], next.point);
+  const endCostB = dist(ap.xy[next.b], next.point);
+
+  for (;;) {
+    const item = pop();
+    if (!item) break;
+    const [c, u] = item;
+    if (c >= bestTotal) break;
+    if (c > (best.get(u) ?? Infinity)) continue;
+    if (u === next.a && c + endCostA < bestTotal) {
+      bestTotal = c + endCostA;
+      bestEnd = u;
+    }
+    if (u === next.b && c + endCostB < bestTotal) {
+      bestTotal = c + endCostB;
+      bestEnd = u;
+    }
+    for (const e of ap.adj[u]) {
+      const nc = c + e.len;
+      if (nc < bestTotal && nc < (best.get(e.to) ?? Infinity)) {
+        best.set(e.to, nc);
+        parent.set(e.to, u);
+        push(nc, e.to);
+      }
+    }
+  }
+
+  if (bestEnd < 0) return [next.point];
+  const chain: number[] = [];
+  for (let cur: number | undefined = bestEnd; cur !== undefined; cur = parent.get(cur)) {
+    chain.push(cur);
+  }
+  chain.reverse();
+
+  const out: XY[] = [];
+  let last = prev.point;
+  for (const n of chain) {
+    const p = ap.xy[n];
+    if (dist(last, p) > 0.5) {
+      out.push(p);
+      last = p;
+    }
+  }
+  if (dist(last, next.point) > 0.5) out.push(next.point);
+  return out.length ? out : [next.point];
+}
+
+/**
+ * Update a live aircraft track by snapping positions onto the airport taxiway
+ * graph and routing between consecutive snapped points along taxiway centerlines.
+ */
+export function appendSnappedTrack(
+  ap: Pick<Airport, "xy" | "adj" | "data" | "runwayNode">,
+  track: VatsimTrack | null,
+  rawPos: XY,
+  headingDeg?: number,
+  groundspeedKt = 0,
+  maxPoints = VATSIM_MAX_TRACK_POINTS,
+): VatsimTrack {
+  const snap = snapToTaxiway(ap, rawPos, headingDeg, groundspeedKt);
+  const pt = snap ? snap.point : rawPos;
+  if (!track || !track.points.length) {
+    return { points: [pt], lastRaw: rawPos, lastSnap: snap };
+  }
+  const rawDist = dist(track.lastRaw, rawPos);
+  if (rawDist < TRACK_MIN_STEP_M) return track;
+  if (rawDist > TRACK_MAX_JUMP_M) {
+    return { points: [pt], lastRaw: rawPos, lastSnap: snap };
+  }
+
+  const seg = track.lastSnap && snap ? connectGraphSnaps(ap, track.lastSnap, snap) : [pt];
+  if (!seg.length) return { points: track.points, lastRaw: rawPos, lastSnap: snap };
+
+  const points = track.points.concat(seg);
+  const trimmed = points.length > maxPoints ? points.slice(points.length - maxPoints) : points;
+  return { points: trimmed, lastRaw: rawPos, lastSnap: snap };
 }
 
 /** Validate a user-entered VATSIM CID (digits only, positive safe integer). */
