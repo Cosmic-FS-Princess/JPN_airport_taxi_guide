@@ -85,6 +85,54 @@ for (const ref of ["23", "24"]) {
   if (!s || s.y < -200) { failures++; console.log(`MISPLACED GATE ${ref}: y=${s?.y}`); }
 }
 
+// AIP AD 2.8 stands added beyond OSM must exist, attach to their apron taxilane and route cleanly.
+const aipAdded: [string, string][] = [
+  ["25", "R"],
+  ["61R", "T8"], ["62R", "T8"], ["63R", "T8"], ["64R", "T8"],
+  ["71R", "P2"], ["72R", "P2"], ["73R", "P2"], ["74R", "P2"], ["76", "P2"], ["77", "P2"],
+  ["82R", "P4"], ["84R", "P4"], ["88R", "P3"], ["92R", "T10"],
+  ["153", "P2"], ["181", "P1"], ["182", "P1"], ["183", "P1"],
+  ["600C", "M"], ["600K", "D2"], ["600L", "D2"], ["600U", "M"], ["701", "D2"],
+];
+// Stands > 50 m off in OSM must match AIP AD 2.8 stop-bar coordinates and attach to their published taxilane.
+const aipFixed: [string, string, [number, number]][] = [
+  ["206", "Q", [-458.6, 393.3]],
+  ["431", "S", [969.6, 327.0]],
+  ["512", "M", [428.2, -1351.7]],
+  ["602", "N1", [762.9, -1365.3]],
+  ["603", "N1", [685.3, -1380.8]],
+];
+for (const [ref, wantRef, adXY] of aipFixed) {
+  const s = ap.stand(ref);
+  const refs = s ? new Set(ap.out[s.entry].map((e) => ap.refs[ap.edgeRef[e]])) : new Set<string>();
+  const d = s ? Math.hypot(s.x - adXY[0], s.y - adXY[1]) : Infinity;
+  if (!s || d > 5 || !refs.has(wantRef)) {
+    failures++;
+    console.log(`AIP FIXED STAND ${ref}: want ${wantRef} within 5 m, got d=${d.toFixed(1)} m [${[...refs].join(",")}]`);
+  }
+}
+for (const [ref, wantRef] of aipAdded) {
+  const s = ap.stand(ref);
+  const refs = s ? new Set(ap.out[s.entry].map((e) => ap.refs[ap.edgeRef[e]])) : new Set<string>();
+  if (!s || !refs.has(wantRef)) {
+    failures++;
+    console.log(`AIP STAND ENTRY ${ref}: want ${wantRef}, got ${s ? `[${[...refs].join(",")}]` : "missing"}`);
+    continue;
+  }
+  for (const f of FLOWS) {
+    for (const rwy of f.arr) {
+      if (!plan(ap, { mode: "arr", flow: f.id, runway: rwy, stand: ref }).length) {
+        failures++; console.log(`AIP STAND ${ref} ${f.id} ARR ${rwy}: no route`);
+      }
+    }
+    for (const rwy of f.dep) {
+      if (!plan(ap, { mode: "dep", flow: f.id, runway: rwy, stand: ref }).length) {
+        failures++; console.log(`AIP STAND ${ref} ${f.id} DEP ${rwy}: no route`);
+      }
+    }
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exitCode = 1;
