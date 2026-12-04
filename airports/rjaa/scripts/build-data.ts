@@ -207,6 +207,40 @@ const STAND_ENTRY_REF: Record<string, string> = {
   "905": "N3",
 };
 
+// Published stands from AIP Japan RJAA AD 2.8 (INS checkpoints): missing from OSM,
+// or overriding OSM stands that deviate > 50 m from AD 2.8.
+const AIP_STANDS: { ref: string; lat: string; lon: string; entryRef: string; override?: boolean }[] = [
+  { ref: "25", lat: "N35455050", lon: "E140225692", entryRef: "R" },
+  { ref: "61R", lat: "N35462313", lon: "E140232418", entryRef: "T8" },
+  { ref: "62R", lat: "N35462107", lon: "E140232562", entryRef: "T8" },
+  { ref: "63R", lat: "N35461885", lon: "E140232713", entryRef: "T8" },
+  { ref: "64R", lat: "N35461670", lon: "E140232865", entryRef: "T8" },
+  { ref: "71R", lat: "N35463041", lon: "E140231874", entryRef: "P2" },
+  { ref: "72R", lat: "N35463255", lon: "E140231725", entryRef: "P2" },
+  { ref: "73R", lat: "N35463476", lon: "E140231568", entryRef: "P2" },
+  { ref: "74R", lat: "N35463687", lon: "E140231420", entryRef: "P2" },
+  { ref: "76", lat: "N35464228", lon: "E140231033", entryRef: "P2" },
+  { ref: "77", lat: "N35464524", lon: "E140230820", entryRef: "P2" },
+  { ref: "82R", lat: "N35463370", lon: "E140232925", entryRef: "P4" },
+  { ref: "84R", lat: "N35463546", lon: "E140232788", entryRef: "P4" },
+  { ref: "88R", lat: "N35463996", lon: "E140232701", entryRef: "P3" },
+  { ref: "92R", lat: "N35462814", lon: "E140233314", entryRef: "T10" },
+  { ref: "153", lat: "N35464330", lon: "E140231004", entryRef: "P2" },
+  { ref: "181", lat: "N35465934", lon: "E140230960", entryRef: "P1" },
+  { ref: "182", lat: "N35465832", lon: "E140230841", entryRef: "P1" },
+  { ref: "183", lat: "N35465662", lon: "E140230725", entryRef: "P1" },
+  { ref: "206", lat: "N35460775", lon: "E140224974", entryRef: "Q", override: true },
+  { ref: "431", lat: "N35460560", lon: "E140234666", entryRef: "S", override: true },
+  { ref: "512", lat: "N35451122", lon: "E140232508", entryRef: "M", override: true },
+  { ref: "600C", lat: "N35451358", lon: "E140233411", entryRef: "M" },
+  { ref: "600K", lat: "N35450981", lon: "E140233443", entryRef: "D2" },
+  { ref: "600L", lat: "N35450907", lon: "E140233497", entryRef: "D2" },
+  { ref: "600U", lat: "N35451697", lon: "E140233587", entryRef: "M" },
+  { ref: "602", lat: "N35451078", lon: "E140233842", entryRef: "N1", override: true },
+  { ref: "603", lat: "N35451028", lon: "E140233533", entryRef: "N1", override: true },
+  { ref: "701", lat: "N35450604", lon: "E140232949", entryRef: "D2" },
+];
+
 for (const w of ways) {
   if (w.tags.aeroway !== "parking_position" || !w.tags.ref) continue;
   const xy = w.geometry.map((g) => toXY(g.lat, g.lon));
@@ -237,6 +271,13 @@ for (const n of pts) {
   const entry = connect(p, want ? refIdx(want) : undefined);
   if (entry === null) continue;
   addStand({ ref: n.tags.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "", src: "node" }, 1);
+}
+for (const aip of AIP_STANDS) {
+  if (!aip.override && standsByRef.has(aip.ref)) continue;
+  const p = toXY(parseDms(aip.lat), parseDms(aip.lon));
+  const entry = connect(p, refIdx(aip.entryRef));
+  if (entry === null) throw new Error(`AIP stand ${aip.ref} failed to connect to ${aip.entryRef}`);
+  addStand({ ref: aip.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "", src: "aip" }, aip.override ? 10 : 1);
 }
 
 // Terminal area classification: nearest terminal anchor. Narita's Terminal 2
