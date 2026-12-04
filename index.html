@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="Taxi route guides for Tokyo Haneda (RJTT), Narita (RJAA), Osaka Itami (RJOO), Kansai (RJBB), Naha (ROAH) and New Chitose (RJCC): standard departure routes, runway exits, apron gateways and turn-by-turn taxiing on a gridded airport map. For flight simulation."
+    />
+    <meta property="og:title" content="Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha &amp; New Chitose" />
+    <meta
+      property="og:description"
+      content="Choose Haneda, Narita, Osaka Itami, Kansai, Naha or New Chitose for standard arrival and departure taxi routes, runway exits and turn-by-turn taxiing. For flight simulation."
+    />
+    <meta property="og:type" content="website" />
+    <title>Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha &amp; New Chitose</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script type="module" crossorigin src="./assets/chooser-BQdkvmjc.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/style-DlwZLr4J.js">
+    <link rel="stylesheet" crossorigin href="./assets/style-eIR4njdB.css">
+    <link rel="stylesheet" crossorigin href="./assets/chooser-b9h2sqtP.css">
+  </head>
+  <body class="chooser">
+    <main class="chooser">
+      <header class="topbar">
+        <div class="segmented lang" id="lang" role="tablist" data-i18n-aria="langLabel"></div>
+      </header>
+
+      <section class="hero">
+        <h1 data-i18n="heading">Airport taxi guides</h1>
+        <p class="lede" data-i18n="lede">
+          Haneda, Narita, Itami, Kansai, Naha and New Chitose, one guide each. Pick an airport for standard arrival and
+          departure taxi routes, runway exits, apron gateways and turn-by-turn taxiing.
+        </p>
+      </section>
+
+      <nav class="airports" data-i18n-aria="airportsLabel" aria-label="Airport taxi guides">
+        <a class="airport glass" href="./airports/rjtt/" data-airport="rjtt" aria-labelledby="rjtt-name">
+          <div class="map-thumb" data-preview="rjtt"></div>
+          <div class="airport-body">
+            <div class="airport-head">
+              <img class="app-icon" src="data:image/png;base64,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" alt="" width="46" height="46" />
+              <div class="names">
+                <p class="code" data-i18n="rjttCode">RJTT · Tokyo International</p>
+                <h2 id="rjtt-name" data-i18n="rjttName">Haneda</h2>
+              </div>
+            </div>
+            <p class="desc" data-i18n="rjttDesc">
+              Four runways on Tokyo Bay. North- and south-wind configurations, three terminals, and published exits and
+              entries for every runway.
+            </p>
+            <div class="tags">
+              <span class="tag" data-i18n="tagRunways4">4 runways</span>
+              <span class="tag" data-i18n="tagTerminals3">3 terminals</span>
+              <span class="tag" data-i18n="tagFlows">North / South</span>
+            </div>
+            <span class="open"
+              ><span data-i18n="openGuide">Open guide</span
+              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
+            ></span>
+          </div>
+        </a>
+
+        <a class="airport glass" href="./airports/rjaa/" data-airport="rjaa" aria-labelledby="rjaa-name">
+          <div class="map-thumb" data-preview="rjaa"></div>
+          <div class="airport-body">
+            <div class="airport-head">
+              <img class="app-icon" src="./assets/RJAA-Cy_iA_Lr.png" alt="" width="46" height="46" />
+              <div class="names">
+                <p class="code" data-i18n="rjaaCode">RJAA · Narita International</p>
+                <h2 id="rjaa-name" data-i18n="rjaaName">Narita</h2>
+              </div>
+            </div>
+            <p class="desc" data-i18n="rjaaDesc">
+              Parallel 16R/34R and 16L/34L. AIP Japan departure routes, apron gateways, and CAT II/III low-visibility
+              taxiing.
+            </p>
+            <div class="tags">
+              <span class="tag" data-i18n="tagRunways2">2 runways</span>
+              <span class="tag" data-i18n="tagTerminals3">3 terminals</span>
+              <span class="tag" data-i18n="tagLvp">CAT II/III</span>
+            </div>
+            <span class="open"
+              ><span data-i18n="openGuide">Open guide</span
+              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
+            ></span>
+          </div>
+        </a>
+
+        <a class="airport glass" href="./airports/rjoo/" data-airport="rjoo" aria-labelledby="rjoo-name">
+          <div class="map-thumb" data-preview="rjoo"></div>
+          <div class="airport-body">
+            <div class="airport-head">
+              <img class="app-icon" src="./assets/RJOO-DyMvtBxE.png" alt="" width="46" height="46" />
+              <div class="names">
+                <p class="code" data-i18n="rjooCode">RJOO · Osaka International</p>
+                <h2 id="rjoo-name" data-i18n="rjooName">Itami</h2>
+              </div>
+            </div>
+            <p class="desc" data-i18n="rjooDesc">
+              Runways 32L/32R and 14L/14R. Standard departure routes, runway exits and turn-by-turn taxiing.
+            </p>
+            <div class="tags">
+              <span class="tag" data-i18n="tagRunways2">2 runways</span>
+              <span class="tag" data-i18n="tagTerminals1">1 terminal</span>
+            </div>
+            <span class="open"
+              ><span data-i18n="openGuide">Open guide</span
+              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
+            ></span>
+          </div>
+        </a>
+
+        <a class="airport glass" href="./airports/rjbb/" data-airport="rjbb" aria-labelledby="rjbb-name">
+          <div class="map-thumb" data-preview="rjbb"></div>
+          <div class="airport-body">
+            <div class="airport-head">
+              <img class="app-icon" src="./assets/RJBB-DTBId8uy.png" alt="" width="46" height="46" />
+              <div class="names">
+                <p class="code" data-i18n="rjbbCode">RJBB · Kansai International</p>
+                <h2 id="rjbb-name" data-i18n="rjbbName">Kansai</h2>
+              </div>
+            </div>
+            <p class="desc" data-i18n="rjbbDesc">
+              Two artificial islands in Osaka Bay. Parallel 06R/24L and 06L/24R, inter-island J3/J4 bridges, and
+              standard arrival and departure taxi routes.
+            </p>
+            <div class="tags">
+              <span class="tag" data-i18n="tagRunways2">2 runways</span>
+              <span class="tag" data-i18n="tagTerminals2">2 terminals</span>
+              <span class="tag" data-i18n="tagFlows">North / South</span>
+            </div>
+            <span class="open"
+              ><span data-i18n="openGuide">Open guide</span
+              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
+            ></span>
+          </div>
+        </a>
+
+        <a class="airport glass" href="./airports/roah/" data-airport="roah" aria-labelledby="roah-name">
+          <div class="map-thumb" data-preview="roah"></div>
+          <div class="airport-body">
+            <div class="airport-head">
+              <img class="app-icon" src="./assets/ROAH-MF2RH13f.png" alt="" width="46" height="46" />
+              <div class="names">
+                <p class="code" data-i18n="roahCode">ROAH · Naha Airport</p>
+                <h2 id="roah-name" data-i18n="roahName">Naha</h2>
+              </div>
+            </div>
+            <p class="desc" data-i18n="roahDesc">
+              Inboard 18L/36R and offshore 18R/36L in Okinawa. Seawall J1/J2 bridges, standard runway crossings and
+              domestic, international and cargo aprons.
+            </p>
+            <div class="tags">
+              <span class="tag" data-i18n="tagRunways2">2 runways</span>
+              <span class="tag" data-i18n="tagTerminals2">2 terminals</span>
+              <span class="tag" data-i18n="tagFlows">North / South</span>
+            </div>
+            <span class="open"
+              ><span data-i18n="openGuide">Open guide</span
+              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
+            ></span>
+          </div>
+        </a>
+
+        <a class="airport glass" href="./airports/rjcc/" data-airport="rjcc" aria-labelledby="rjcc-name">
+          <div class="map-thumb" data-preview="rjcc"></div>
+          <div class="airport-body">
+            <div class="airport-head">
+              <img class="app-icon" src="data:image/png;base64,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" alt="" width="46" height="46" />
+              <div class="names">
+                <p class="code" data-i18n="rjccCode">RJCC · New Chitose Airport</p>
+                <h2 id="rjcc-name" data-i18n="rjccName">New Chitose</h2>
+              </div>
+            </div>
+            <p class="desc" data-i18n="rjccDesc">
+              Parallel 01L/19R and 01R/19L in Hokkaido. Standard runway crossings, crescent domestic terminal,
+              international, north remote and cargo aprons.
+            </p>
+            <div class="tags">
+              <span class="tag" data-i18n="tagRunways2">2 runways</span>
+              <span class="tag" data-i18n="tagTerminals2">2 terminals</span>
+              <span class="tag" data-i18n="tagFlows">North / South</span>
+            </div>
+            <span class="open"
+              ><span data-i18n="openGuide">Open guide</span
+              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
+            ></span>
+          </div>
+        </a>
+      </nav>
+
+      <footer class="chooser-footer">
+        <p data-i18n="simDisclaimer">
+          For flight simulation only. Not for real-world navigation — ATC instructions always take precedence.
+        </p>
+        <p class="credits">
+          <span data-i18n="authorCredit">By</span>
+          <a href="https://www.jurina.org/" target="_blank" rel="noopener">Ikezaki Jurina</a>
+          <span class="sep">·</span>
+          <a href="https://xn--3ckue.jp/" target="_blank" rel="noopener">xiaotian7196</a>
+          <span class="sep">·</span>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+          <span class="sep">·</span>
+          <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener" data-i18n="gsiCredit"
+            >GSI Tiles</a
+          >
+          <span class="sep">·</span>
+          <a
+            href="https://github.com/Cosmic-FS-Princess/JPN_airport_taxi_guide"
+            target="_blank"
+            rel="noopener"
+            data-i18n="repo"
+            >Source on GitHub</a
+          >
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
