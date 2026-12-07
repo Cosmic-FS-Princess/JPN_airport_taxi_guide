@@ -18,8 +18,8 @@ The UI is available in **English** and **Japanese** (switch in the panel header)
 - **Runway configurations** – North flow (`06R`/`06L`) and South flow (`24L`/`24R`). Runway A (`06R/24L`, 3,500 m)
   is the default arrival runway and Runway B (`06L/24R`, 4,000 m) is the default departure runway, with both runways
   selectable in either mode for mixed-mode or maintenance operations.
-- **Two artificial islands** – Terminal 1 (`1–41`, `V1`, `601–604`), Terminal 2 (`80–99R`), South Cargo & Remote
-  (`101–111`, `201–215`, `306–307`, `M2–M9`), and Island 2 Cargo (`251–257`), linked via the `J3` and `J4`
+- **Two artificial islands** – Terminal 1 (`1–41`, `V1`, `121–122`, `601–604`), Terminal 2 (`80–99R`), South Cargo & Remote
+  (`101–111`, `201–215`, `306–307`, `511–512`, `M2–M9`), and Island 2 Cargo (`251–260`), linked via the `J3` and `J4`
   inter-island connecting taxiways.
 - **Chart grid** – 500 m cells (columns A–Z without I/O, rows 1–n) with edge rulers; every step and stand shows its grid reference.
 - **GSI background map** – the pale map or aerial photo from GSI Tiles (Geospatial Information Authority of Japan), or no background. Switch with the layers button.
@@ -36,7 +36,7 @@ pnpm dev
 ```
 
 Chooser and all guides are served together. `pnpm build` produces the static site in `dist/`.
-`pnpm test:rjbb` routes every one of the 113 stands on every runway in both arrival and departure mode
+`pnpm test:rjbb` routes every one of the 127 stands on every runway in both arrival and departure mode
 as a smoke test. All data the app needs is already in the repository, so no X-Plane install is required
 to run it.
 

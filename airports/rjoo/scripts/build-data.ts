@@ -114,9 +114,10 @@ for (const { a: p, b: q, r } of LINKS) {
   if (a >= 0 && b >= 0 && a !== b && !joined) edges.push([a, b, refIdx(r)]);
 }
 
-function projectToEdges(p: [number, number]) {
+function projectToEdges(p: [number, number], onlyRef?: number) {
   let best = { d: Infinity, e: -1, t: 0, q: [0, 0] as [number, number] };
-  edges.forEach(([a, b], ei) => {
+  edges.forEach(([a, b, r], ei) => {
+    if (onlyRef !== undefined && r !== onlyRef) return;
     const A = nodeXY[a], B = nodeXY[b];
     const dx = B[0] - A[0], dy = B[1] - A[1];
     const L2 = dx * dx + dy * dy || 1;
@@ -171,11 +172,33 @@ const addStand = (s: Stand, score: number) => {
   const prev = standsByRef.get(s.ref);
   if (!prev || prev.score < score) standsByRef.set(s.ref, { ...s, score });
 };
-const connect = (p: [number, number]) => {
-  const pr = projectToEdges(p);
-  if (pr.d > 160) return null;
+const connect = (p: [number, number], onlyRef?: number) => {
+  const pr = projectToEdges(p, onlyRef);
+  if (pr.d > (onlyRef !== undefined ? 210 : 160)) return null;
   return splitEdgeAt(pr.e, pr.t, pr.q);
 };
+
+// Published stands from AIP Japan RJOO AD 2.8 (INS checkpoints): missing from OSM,
+// or overriding OSM stands that deviate > 20 m from AD 2.8.
+const AIP_STANDS: { ref: string; lat: string; lon: string; entryRef?: string; override?: boolean }[] = [
+  { ref: "1B", lat: "N34470694", lon: "E135263960", entryRef: "E1", override: true },
+  { ref: "3B", lat: "N34471526", lon: "E135264542" },
+  { ref: "4B", lat: "N34471821", lon: "E135264157" },
+  { ref: "12", lat: "N34471925", lon: "E135262614", override: true },
+  { ref: "16", lat: "N34472468", lon: "E135261937", override: true },
+  { ref: "24", lat: "N34473779", lon: "E135261940", entryRef: "S1", override: true },
+  { ref: "27", lat: "N34474102", lon: "E135261526", override: true },
+  { ref: "45W", lat: "N34473884", lon: "E135260967", override: true },
+  { ref: "46", lat: "N34473934", lon: "E135260946", override: true },
+  { ref: "51", lat: "N34473612", lon: "E135260204", entryRef: "S2", override: true },
+  { ref: "52", lat: "N34473714", lon: "E135260054", entryRef: "S2", override: true },
+  { ref: "53", lat: "N34473856", lon: "E135255872", entryRef: "S2", override: true },
+  { ref: "70", lat: "N34474397", lon: "E135260301", entryRef: "S3" },
+  { ref: "73", lat: "N34474723", lon: "E135260695", entryRef: "S3", override: true },
+  { ref: "75", lat: "N34474735", lon: "E135255953", entryRef: "S3" },
+  { ref: "77", lat: "N34474530", lon: "E135255701", entryRef: "R5", override: true },
+  { ref: "84", lat: "N34474606", lon: "E135255098", entryRef: "A5", override: true },
+];
 
 for (const w of ways) {
   if (w.tags.aeroway !== "parking_position" || !w.tags.ref) continue;
@@ -205,6 +228,13 @@ for (const n of pts) {
   const entry = connect(p);
   if (entry === null) continue;
   addStand({ ref: n.tags.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "Main", src: "node" }, 1);
+}
+for (const aip of AIP_STANDS) {
+  if (!aip.override && standsByRef.has(aip.ref)) continue;
+  const p = toXY(parseDms(aip.lat), parseDms(aip.lon));
+  const entry = connect(p, aip.entryRef ? refIdx(aip.entryRef) : undefined);
+  if (entry === null) throw new Error(`AIP stand ${aip.ref} failed to connect to ${aip.entryRef ?? "nearest edge"}`);
+  addStand({ ref: aip.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "Main", src: "aip" }, aip.override ? 10 : 1);
 }
 
 // ---------- areas ----------

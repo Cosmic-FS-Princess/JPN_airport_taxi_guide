@@ -78,6 +78,35 @@ for (const req of [
   if (!opts.length || opts[0].missed.length) fail(`manual selection has no clean route: ${req.mode} ${req.runway} ${req.point}`);
 }
 
+// AIP AD 2.8 stands added beyond OSM must exist.
+for (const ref of ["3B", "4B", "70", "75"]) {
+  if (!ap.stand(ref)) fail(`AIP stand ${ref} missing`);
+}
+// Stands > 20 m off in OSM must match AIP AD 2.8 coordinates and expected taxilane.
+const aipFixed: [string, string | null, [number, number]][] = [
+  ["1B", "E1", [573.9, -32.8]],
+  ["12", null, [232.1, 347.2]],
+  ["16", null, [60.1, 514.9]],
+  ["24", "S1", [60.9, 919.6]],
+  ["27", null, [-44.2, 1019.3]],
+  ["45W", null, [-186.2, 952.0]],
+  ["46", null, [-191.5, 967.4]],
+  ["51", "S2", [-380.0, 868.0]],
+  ["52", "S2", [-418.1, 899.5]],
+  ["53", "S2", [-464.3, 943.3]],
+  ["73", "S3", [-255.3, 1211.0]],
+  ["77", "R5", [-507.7, 1151.4]],
+  ["84", "A5", [-660.8, 1174.9]],
+];
+for (const [ref, wantRef, adXY] of aipFixed) {
+  const s = ap.stand(ref);
+  const edgeRefs = s ? new Set(ap.out[s.entry].map((e) => ap.refs[ap.edgeRef[e]])) : new Set<string>();
+  const d = s ? Math.hypot(s.x - adXY[0], s.y - adXY[1]) : Infinity;
+  if (!s || d > 5 || (wantRef && !edgeRefs.has(wantRef))) {
+    fail(`AIP fixed stand ${ref}: want ${wantRef ?? "any"} within 5 m, got d=${d.toFixed(1)} m [${[...edgeRefs].join(",")}]`);
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed across ${ap.data.stands.length} stands`);
   process.exitCode = 1;

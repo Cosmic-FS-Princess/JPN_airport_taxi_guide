@@ -80,6 +80,35 @@ for (const req of [
   if (!opts.length) fail(`manual selection has no route: ${req.mode} ${req.runway} ${req.point}`);
 }
 
+// AIP AD 2.8 stands added beyond OSM must exist in the expected group; erroneous OSM stand 13 must be absent.
+if (ap.stand("13")) fail("erroneous stand 13 should be removed (replaced by V1)");
+const aipAdded: [string, string][] = [
+  ["1R", "T1"], ["1L", "T1"], ["3R", "T1"], ["3L", "T1"], ["121", "T1"], ["122", "T1"],
+  ["86", "T2"], ["94", "T2"], ["99E", "T2"],
+  ["204R", "S"], ["511", "S"], ["512", "S"],
+  ["258", "N"], ["259", "N"], ["260", "N"],
+];
+for (const [ref, group] of aipAdded) {
+  const s = ap.stand(ref);
+  if (!s || s.group !== group) fail(`AIP stand ${ref} expected ${group}, got ${s?.group ?? "missing"}`);
+}
+// Misplaced OSM stands overridden from AIP AD 2.8 must match AD coordinates and taxilane.
+const aipFixed: [string, string, [number, number]][] = [
+  ["V1", "R", [1611.3, 352.2]],
+  ["85", "T", [-47.2, 652.2]],
+  ["87", "T", [-109.9, 601.3]],
+  ["89", "T", [-172.9, 550.1]],
+  ["99R", "T", [-158.9, 113.9]],
+];
+for (const [ref, wantRef, adXY] of aipFixed) {
+  const s = ap.stand(ref);
+  const edgeRefs = s ? new Set(ap.out[s.entry].map((e) => ap.refs[ap.edgeRef[e]])) : new Set<string>();
+  const d = s ? Math.hypot(s.x - adXY[0], s.y - adXY[1]) : Infinity;
+  if (!s || d > 5 || !edgeRefs.has(wantRef)) {
+    fail(`AIP fixed stand ${ref}: want ${wantRef} within 5 m, got d=${d.toFixed(1)} m [${[...edgeRefs].join(",")}]`);
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed across ${ap.data.stands.length} stands`);
   process.exitCode = 1;

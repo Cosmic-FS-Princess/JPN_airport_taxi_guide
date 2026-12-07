@@ -33,7 +33,7 @@ pnpm dev
 ```
 
 Chooser and all guides are served together. `pnpm build` produces the static site in `dist/`.
-`pnpm test:rjoo` routes every one of the 56 stands on every runway in both arrival and departure mode
+`pnpm test:rjoo` routes every one of the 60 stands on every runway in both arrival and departure mode
 as a smoke test. All data the app needs is already in the repository, so no X-Plane install is required
 to run it.
 
