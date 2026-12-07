@@ -111,9 +111,10 @@ for (const { a: p, b: q, r } of LINKS) {
   if (a >= 0 && b >= 0 && a !== b && !joined) edges.push([a, b, refIdx(r)]);
 }
 
-function projectToEdges(p: [number, number]) {
+function projectToEdges(p: [number, number], onlyRef?: number) {
   let best = { d: Infinity, e: -1, t: 0, q: [0, 0] as [number, number] };
-  edges.forEach(([a, b], ei) => {
+  edges.forEach(([a, b, r], ei) => {
+    if (onlyRef !== undefined && r !== onlyRef) return;
     const A = nodeXY[a], B = nodeXY[b];
     const dx = B[0] - A[0], dy = B[1] - A[1];
     const L2 = dx * dx + dy * dy || 1;
@@ -169,11 +170,39 @@ const addStand = (s: Stand, score: number) => {
   const prev = standsByRef.get(s.ref);
   if (!prev || prev.score < score) standsByRef.set(s.ref, { ...s, score });
 };
-const connect = (p: [number, number]) => {
-  const pr = projectToEdges(p);
-  if (pr.d > 160) return null;
+const connect = (p: [number, number], onlyRef?: number) => {
+  const pr = projectToEdges(p, onlyRef);
+  if (pr.d > (onlyRef !== undefined ? 210 : 160)) return null;
   return splitEdgeAt(pr.e, pr.t, pr.q);
 };
+
+// OSM node tagged ref=13 sits on the VIP stand V1 position; AIP RJBB AD 2.8 has no stand 13.
+const SKIP_STAND_NODES = new Set([4961038261]);
+
+// Published stands from AIP Japan RJBB AD 2.8 (INS checkpoints): missing from OSM,
+// or overriding clearly misplaced OSM stands.
+const AIP_STANDS: { ref: string; lat: string; lon: string; entryRef?: string; override?: boolean }[] = [
+  { ref: "1R", lat: "N34261406", lon: "E135145350" },
+  { ref: "1L", lat: "N34261530", lon: "E135145442" },
+  { ref: "3R", lat: "N34261714", lon: "E135145809", entryRef: "R" },
+  { ref: "3L", lat: "N34261835", lon: "E135145900", entryRef: "R" },
+  { ref: "V1", lat: "N34261441", lon: "E135150118", entryRef: "R", override: true },
+  { ref: "85", lat: "N34262413", lon: "E135135615", entryRef: "T", override: true },
+  { ref: "86", lat: "N34262336", lon: "E135135486", entryRef: "T" },
+  { ref: "87", lat: "N34262248", lon: "E135135369", entryRef: "T", override: true },
+  { ref: "89", lat: "N34262082", lon: "E135135122", entryRef: "T", override: true },
+  { ref: "94", lat: "N34261482", lon: "E135134385", entryRef: "T" },
+  { ref: "99E", lat: "N34260707", lon: "E135135193", entryRef: "T" },
+  { ref: "99R", lat: "N34260669", lon: "E135135177", entryRef: "T", override: true },
+  { ref: "121", lat: "N34262556", lon: "E135152069", entryRef: "J1" },
+  { ref: "122", lat: "N34262629", lon: "E135151816", entryRef: "J1" },
+  { ref: "204R", lat: "N34253625", lon: "E135140066", entryRef: "J4" },
+  { ref: "258", lat: "N34260463", lon: "E135132080", entryRef: "Z" },
+  { ref: "259", lat: "N34260315", lon: "E135131859", entryRef: "Z" },
+  { ref: "260", lat: "N34260189", lon: "E135131617", entryRef: "Z" },
+  { ref: "511", lat: "N34251302", lon: "E135133494", entryRef: "L" },
+  { ref: "512", lat: "N34251195", lon: "E135133599", entryRef: "L" },
+];
 
 // In OSM at RJBB, parking_position ways carry the curved lead-in geometry without
 // ref tags, while parking_position nodes carry the stand ref and sit directly on
@@ -256,6 +285,7 @@ for (const w of ways) {
 
 for (const n of pts) {
   if (n.tags?.aeroway !== "parking_position" || !n.tags.ref) continue;
+  if (SKIP_STAND_NODES.has(n.id)) continue;
   const p = toXY(n.lat, n.lon);
   const traced = traceLeadIn(n.id);
   if (traced) {
@@ -267,16 +297,23 @@ for (const n of pts) {
   if (entry === null) continue;
   addStand({ ref: n.tags.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "", src: "node" }, 1);
 }
+for (const aip of AIP_STANDS) {
+  if (!aip.override && standsByRef.has(aip.ref)) continue;
+  const p = toXY(parseDms(aip.lat), parseDms(aip.lon));
+  const entry = connect(p, aip.entryRef ? refIdx(aip.entryRef) : undefined);
+  if (entry === null) throw new Error(`AIP stand ${aip.ref} failed to connect to ${aip.entryRef ?? "nearest edge"}`);
+  addStand({ ref: aip.ref, x: p[0], y: p[1], entry, path: [...nodeXY[entry], ...p], group: "", src: "aip" }, aip.override ? 10 : 1);
+}
 
 // Stand area classification:
-//   T1: Terminal 1 (1-41, V1) and North apron / GA (601-604) on Island 1
-//   T2: Terminal 2 (80-99, 99L, 99R) on Island 2
-//   S:  South Cargo, Remote & Maintenance (101-111, 201-215, 306-307, M2-M9) on Island 1 South
-//   N:  Island 2 Cargo / FedEx Hub (251-257) on Island 2
+//   T1: Terminal 1 (1-41, V1) and North apron / GA (121-122, 601-604) on Island 1
+//   T2: Terminal 2 (80-99, 99E, 99L, 99R) on Island 2
+//   S:  South Cargo, Remote & Maintenance (101-111, 201-215, 306-307, 511-512, M2-M9) on Island 1 South
+//   N:  Island 2 Cargo / FedEx Hub (251-260) on Island 2
 for (const s of standsByRef.values()) {
   const ref = s.ref;
   const n = parseInt(ref, 10);
-  if (ref === "V1" || (n >= 1 && n <= 41) || (n >= 601 && n <= 699)) s.group = "T1";
+  if (ref === "V1" || (n >= 1 && n <= 41) || (n >= 121 && n <= 122) || (n >= 601 && n <= 699)) s.group = "T1";
   else if (n >= 80 && n <= 99) s.group = "T2";
   else if (n >= 250 && n <= 299) s.group = "N";
   else s.group = "S";

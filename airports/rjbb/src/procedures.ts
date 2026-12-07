@@ -84,7 +84,7 @@ export const ARRIVALS: Table = {
     T1: [
       { via: ["L", "R"], side: "L", stands: [[1, 41]], note: NOTE_A_ARR_T1 },
       { via: ["P", "R"], side: "L", stands: [[1, 41]], note: NOTE_A_ARR_T1 },
-      { via: ["P"], side: "L", stands: [[601, 699]], note: NOTE_A_ARR_GA },
+      { via: ["P"], side: "L", stands: [[121, 122], [601, 699]], note: NOTE_A_ARR_GA },
     ],
     T2: [
       { via: ["L", "J3", "T"], side: "L", note: NOTE_BRIDGE_1_TO_2 },
@@ -103,7 +103,7 @@ export const ARRIVALS: Table = {
     T1: [
       { via: ["L", "R"], side: "R", stands: [[1, 41]], note: NOTE_A_ARR_T1 },
       { via: ["P", "R"], side: "R", stands: [[1, 41]], note: NOTE_A_ARR_T1 },
-      { via: ["P"], side: "R", stands: [[601, 699]], note: NOTE_A_ARR_GA },
+      { via: ["P"], side: "R", stands: [[121, 122], [601, 699]], note: NOTE_A_ARR_GA },
     ],
     T2: [
       { via: ["L", "J3", "T"], side: "R", note: NOTE_BRIDGE_1_TO_2 },
@@ -122,7 +122,7 @@ export const ARRIVALS: Table = {
     T1: [
       { via: ["J3", "R"], side: "R", stands: [[1, 41]], note: NOTE_BRIDGE_2_TO_1 },
       { via: ["J4", "L", "R"], side: "R", stands: [[1, 41]], note: NOTE_BRIDGE_2_TO_1 },
-      { via: ["J4", "P"], side: "R", stands: [[601, 699]], note: NOTE_BRIDGE_2_TO_1 },
+      { via: ["J4", "P"], side: "R", stands: [[121, 122], [601, 699]], note: NOTE_BRIDGE_2_TO_1 },
     ],
     T2: [
       { via: ["Z", "T"], side: "R", note: NOTE_B_ARR_T2 },
@@ -140,7 +140,7 @@ export const ARRIVALS: Table = {
     T1: [
       { via: ["J3", "R"], side: "L", stands: [[1, 41]], note: NOTE_BRIDGE_2_TO_1 },
       { via: ["J4", "L", "R"], side: "L", stands: [[1, 41]], note: NOTE_BRIDGE_2_TO_1 },
-      { via: ["J4", "P"], side: "L", stands: [[601, 699]], note: NOTE_BRIDGE_2_TO_1 },
+      { via: ["J4", "P"], side: "L", stands: [[121, 122], [601, 699]], note: NOTE_BRIDGE_2_TO_1 },
     ],
     T2: [
       { via: ["Z", "T"], side: "L", note: NOTE_B_ARR_T2 },
@@ -161,7 +161,7 @@ export const DEPARTURES: Table = {
     T1: [
       { via: ["J3", "Y", "B14"], entry: "B14", stands: [[1, 41]], note: NOTE_06L_DEP_B14 },
       { via: ["L", "J4", "Y", "B14"], entry: "B14", stands: [[1, 41]], note: NOTE_06L_DEP_B14 },
-      { via: ["P", "J4", "Y", "B14"], entry: "B14", stands: [[601, 699]], note: NOTE_06L_DEP_B14 },
+      { via: ["P", "J4", "Y", "B14"], entry: "B14", stands: [[121, 122], [601, 699]], note: NOTE_06L_DEP_B14 },
     ],
     T2: [
       { via: ["Z", "Y", "B14"], entry: "B14", note: NOTE_06L_DEP_B14 },
@@ -196,7 +196,7 @@ export const DEPARTURES: Table = {
     T1: [
       { via: ["J3", "Z", "Y", "B1"], entry: "B1", stands: [[1, 41]], note: NOTE_24R_DEP_B1 },
       { via: ["L", "J4", "Y", "B1"], entry: "B1", stands: [[1, 41]], note: NOTE_24R_DEP_B1 },
-      { via: ["P", "J4", "Y", "B1"], entry: "B1", stands: [[601, 699]], note: NOTE_24R_DEP_B1 },
+      { via: ["P", "J4", "Y", "B1"], entry: "B1", stands: [[121, 122], [601, 699]], note: NOTE_24R_DEP_B1 },
     ],
     T2: [
       { via: ["T", "Y", "B1"], entry: "B1", note: NOTE_24R_DEP_B1 },

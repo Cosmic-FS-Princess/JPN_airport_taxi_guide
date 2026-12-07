@@ -14,8 +14,8 @@ Select a runway configuration, a runway, a stand and (optionally) a runway exit 
 | --- | --- | --- | --- | --- | --- |
 | Haneda | RJTT · Tokyo International | 16R/34L, 16L/34R, 04/22, 05/23 | North, South · Bay, South · City | 4 runways, 3 terminals, L12 runout and published exits | [airports/rjtt/README.md](airports/rjtt/README.md) |
 | Narita | RJAA · Narita International | 16R/34L, 16L/34R | South (16), North (34) | AIP ROUTE 7–10, `GWY` apron gateways, CAT II/III LVP | [airports/rjaa/README.md](airports/rjaa/README.md) |
-| Osaka Itami | RJOO · Osaka International | 14L/32R, 14R/32L | North (32), South (14) | Standard `14L/32R` crossings, 56 stands | [airports/rjoo/README.md](airports/rjoo/README.md) |
-| Kansai | RJBB · Kansai International | 06R/24L, 06L/24R | North (06), South (24) | Two islands linked by `J3`/`J4`, 113 stands across T1/T2/Cargo | [airports/rjbb/README.md](airports/rjbb/README.md) |
+| Osaka Itami | RJOO · Osaka International | 14L/32R, 14R/32L | North (32), South (14) | Standard `14L/32R` crossings, 60 stands | [airports/rjoo/README.md](airports/rjoo/README.md) |
+| Kansai | RJBB · Kansai International | 06R/24L, 06L/24R | North (06), South (24) | Two islands linked by `J3`/`J4`, 127 stands across T1/T2/Cargo | [airports/rjbb/README.md](airports/rjbb/README.md) |
 | Naha | ROAH · Naha Airport | 18L/36R, 18R/36L | North (36), South (18) | Offshore Runway 2, `J1`/`J2` seawall bridges, `18L/36R` crossings, 33 stands | [airports/roah/README.md](airports/roah/README.md) |
 | New Chitose | RJCC · New Chitose Airport | 01L/19R, 01R/19L | North (01), South (19) | Parallel `01L/19R` and `01R/19L`, 64 stands across Dom/Intl/North/Cargo | [airports/rjcc/README.md](airports/rjcc/README.md) |
 
@@ -38,7 +38,7 @@ pnpm test:loops   # check routes for excessive winding, junction revisits, and s
 pnpm test:extras  # run airports/rjaa/scripts/test-all.ts and all six loop checks
 ```
 
-Per-airport smoke tests (`pnpm test:rjtt`, `pnpm test:rjaa`, `pnpm test:rjoo`, `pnpm test:rjbb`, `pnpm test:roah`, `pnpm test:rjcc`) verify routing across all stands on RJOO (56), RJBB (113), ROAH (33) and RJCC (64) in both arrival and departure modes, as well as sample stands across all flows and runways on Haneda and Narita.
+Per-airport smoke tests (`pnpm test:rjtt`, `pnpm test:rjaa`, `pnpm test:rjoo`, `pnpm test:rjbb`, `pnpm test:roah`, `pnpm test:rjcc`) verify routing across all stands on RJOO (60), RJBB (127), ROAH (33) and RJCC (64) in both arrival and departure modes, as well as sample stands across all flows and runways on Haneda and Narita.
 
 ### Updating airport data
 
