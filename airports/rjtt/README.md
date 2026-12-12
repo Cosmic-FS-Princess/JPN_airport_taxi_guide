@@ -94,7 +94,7 @@ It defaults to `K:/SteamLibrary/steamapps/common/X-Plane 12/Custom Data`, or you
 
 ## Credits
 
-Built by [lpxlpx7](https://github.com/lpxlpx7) and [xiaotian7196](https://github.com/xiaotian7196).
+Built by [lpxlpx7](https://github.com/lpxlpx7), [xiaotian7196](https://github.com/xiaotian7196) and [Kono_Hana](https://www.bilibili.com/opus/780986004248985619).
 Source: <https://github.com/xiaotian7196/Haneda_taxi_route_manual>.
 
 Taxi logic follows Kono_Hana, "Tokyo International (Haneda) departure & arrival taxi overview"
