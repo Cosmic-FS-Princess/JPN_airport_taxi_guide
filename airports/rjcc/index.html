@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="RJCC New Chitose Airport taxi route guide for flight simulation: parallel 01L/19R and 01R/19L, standard runway crossings, runway exits and turn-by-turn taxiing."
+    />
+    <title>New Chitose Taxi Guide</title>
+    <link rel="icon" type="image/png" href="../../assets/RJCC-Bv-a1VjM.png" />
+    <link rel="apple-touch-icon" href="../../assets/RJCC-Bv-a1VjM.png" />
+    <script type="module" crossorigin src="../../assets/rjcc-ST5f1SHt.js"></script>
+    <link rel="modulepreload" crossorigin href="../../assets/style-DlwZLr4J.js">
+    <link rel="modulepreload" crossorigin href="../../assets/guide-CSw_Z1uP.js">
+    <link rel="stylesheet" crossorigin href="../../assets/style-eIR4njdB.css">
+  </head>
+  <body>
+    <div id="app">
+      <div id="map-wrap">
+        <svg id="map" data-i18n-aria="mapLabel"></svg>
+        <div id="rulers" aria-hidden="true"></div>
+        <div id="tooltip" role="status"></div>
+      </div>
+
+      <div class="map-controls glass">
+        <button id="zoom-in" data-i18n-title="zoomIn">
+          <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg>
+        </button>
+        <hr />
+        <button id="zoom-out" data-i18n-title="zoomOut">
+          <svg viewBox="0 0 20 20"><path d="M4 10h12" /></svg>
+        </button>
+      </div>
+      <div class="map-controls glass second">
+        <button id="fit" data-i18n-title="fitAll">
+          <svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /></svg>
+        </button>
+        <hr />
+        <button id="grid-toggle" data-i18n-title="grid" aria-pressed="true">
+          <svg viewBox="0 0 20 20"><path d="M3 3h14v14H3zM3 10h14M10 3v14" /></svg>
+        </button>
+        <hr />
+        <button id="layers" data-i18n-title="basemap" aria-haspopup="menu" aria-expanded="false">
+          <svg viewBox="0 0 20 20"><path d="M10 3 2.5 7 10 11l7.5-4L10 3ZM2.5 10.5 10 14.5l7.5-4M2.5 14 10 18l7.5-4" /></svg>
+        </button>
+      </div>
+      <div id="layer-menu" class="glass" role="menu" hidden>
+        <div class="menu-title" data-i18n="basemap"></div>
+        <button role="menuitemradio" data-base="pale"><span class="swatch pale"></span><span data-i18n="baseMap"></span></button>
+        <button role="menuitemradio" data-base="photo"><span class="swatch photo"></span><span data-i18n="basePhoto"></span></button>
+        <button role="menuitemradio" data-base="none"><span class="swatch none"></span><span data-i18n="baseNone"></span></button>
+      </div>
+      <div id="disclaimer"><span data-i18n="simDisclaimer"></span></div>
+      <div id="attribution">
+        <div class="row"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener" data-i18n="gsiCredit"></a><span class="sep"> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
+        <div class="row"><span data-i18n="authorCredit"></span> <a href="https://github.com/lpxlpx7" target="_blank" rel="noopener">lpxlpx7</a><span class="sep"> · </span><a href="https://github.com/xiaotian7196" target="_blank" rel="noopener">xiaotian7196</a><span class="sep"> · </span><a href="https://github.com/Cosmic-FS-Princess/JPN_airport_taxi_guide" target="_blank" rel="noopener" data-i18n="repoCredit"></a></div>
+      </div>
+      <div id="compass" class="glass" aria-hidden="true">N</div>
+      <div id="scale" aria-hidden="true"><div id="scale-bar"></div><span id="scale-label"></span></div>
+
+      <aside id="panel" class="glass">
+        <div class="grabber" aria-hidden="true"></div>
+        <a class="backlink" href="../../">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5 7.5 10l5 5" /></svg>
+          <span data-i18n="allAirports"></span>
+        </a>
+        <header>
+          <img class="app-icon" src="data:image/png;base64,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" alt="" width="44" height="44" />
+          <div class="titles">
+            <div class="eyebrow" id="eyebrow" data-i18n="eyebrow"></div>
+            <h1 data-i18n="title"></h1>
+          </div>
+          <div class="segmented lang" id="lang" role="tablist" aria-label="Language"></div>
+        </header>
+
+        <div class="segmented" id="mode" role="tablist"></div>
+
+        <section>
+          <h2 data-i18n="flow"></h2>
+          <div class="segmented small" id="flow"></div>
+          <p class="hint" id="flow-hint"></p>
+        </section>
+
+        <section>
+          <h2 data-i18n="runway"></h2>
+          <div class="segmented" id="runway"></div>
+        </section>
+
+        <section>
+          <h2 data-i18n="stand"></h2>
+          <label class="search">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" /></svg>
+            <input id="stand-search" type="search" data-i18n-placeholder="search" autocomplete="off" />
+          </label>
+          <div id="stands" class="stands"></div>
+        </section>
+
+        <section>
+          <h2 id="point-title"></h2>
+          <div id="points" class="chips"></div>
+        </section>
+
+        <section id="result"></section>
+
+        <footer data-i18n="footer"></footer>
+      </aside>
+    </div>
+  </body>
+</html>
