@@ -260,7 +260,7 @@ runway data comes from AIP Japan (JCAB).
 Technique, map, router and UI after the
 [Haneda Taxi Guide](https://github.com/xiaotian7196/Haneda_taxi_route_manual) by
 [lpxlpx7](https://github.com/lpxlpx7) and [xiaotian7196](https://github.com/xiaotian7196).
-Narita dataset, taxi logic and this edition by xiaotian7196.
+Narita dataset, taxi logic and this edition by [lpxlpx7](https://github.com/lpxlpx7) and [xiaotian7196](https://github.com/xiaotian7196).
 
 Taxi logic follows AIP Japan RJAA AD 2.20 (Taxiing Charts, pages 39–48 of the PDF: 16R/34L/16L/34R
 arrivals and departures plus the CAT II/III routes) and AD 2.22 (V) (Standard Taxiing Routes),
