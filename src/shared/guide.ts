@@ -1,8 +1,8 @@
 // Shared full-screen taxi guide UI controller used by all six airport pages.
 import { toLocal, type Airport, type XY } from "./airport.ts";
-import type { I18nInstance, Lang, Text } from "./i18n.ts";
+import type { I18nInstance, Lang } from "./i18n.ts";
 import { MapView, type Basemap, type MapPoint } from "./map.ts";
-import { bestIndex, exitKey, type BasePlanOption, type BasePlanRequest } from "./plan.ts";
+import { bestIndex, exitKey, type BasePlanOption, type BasePlanRequest, type FlowDef } from "./plan.ts";
 import type { Step } from "./router.ts";
 import {
   VATSIM_NEAR_AIRPORT_M,
@@ -13,12 +13,7 @@ import {
   type VatsimState,
 } from "./vatsim.ts";
 
-export interface FlowDef<FlowId extends string> {
-  id: FlowId;
-  name: Text;
-  arr: string[];
-  dep: string[];
-}
+export type { FlowDef };
 
 export interface GuideConfig<FlowId extends string, Group extends string, ExtraKey extends string> {
   airport: Airport<Group>;
@@ -73,7 +68,8 @@ const ARROW_R = '<svg viewBox="0 0 14 14"><path d="M5 12V7a2 2 0 0 1 2-2h4M9 2.5
 const INFO = '<svg viewBox="0 0 20 20"><path d="M10 1.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Zm.9 13.2H9.1V8.6h1.8v6.1ZM10 7.3a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2Z"/></svg>';
 const WARN = '<svg viewBox="0 0 20 20"><path d="M11.3 2.6a1.5 1.5 0 0 0-2.6 0L1.4 15.3A1.5 1.5 0 0 0 2.7 17.5h14.6a1.5 1.5 0 0 0 1.3-2.2L11.3 2.6Zm-.4 11.6H9.1v-1.8h1.8v1.8Zm0-3.3H9.1V6.6h1.8v4.3Z"/></svg>';
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const ESC_MAP: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ESC_MAP[c] ?? c);
 const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
 const TAXI_MPS = 15 * 0.514; // 15 kt average
 
@@ -581,6 +577,27 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     vatsimBtn.classList.toggle("stop", sameCid);
   }
 
+  function syncPilotOnMap(pilot: VatsimPilot, stale: boolean): { near: boolean; label: string } {
+    const pos = toLocal(ap.data.origin, pilot.latitude, pilot.longitude);
+    const distM = Math.hypot(pos[0], pos[1]);
+    const near = distM <= VATSIM_NEAR_AIRPORT_M;
+    vatsimLocalPos = near ? pos : null;
+    const { label, title } = formatPilotSummary(pilot, pos, near, distM);
+    if (near) {
+      map.setAircraft({
+        at: pos,
+        heading: pilot.heading,
+        callsign: pilot.callsign || String(pilot.cid),
+        title,
+        ...(stale ? { stale: true } : {}),
+        track: vatsimTrack,
+      });
+    } else {
+      map.setAircraft(null);
+    }
+    return { near, label };
+  }
+
   function renderVatsim() {
     updateVatsimButton();
     if (vatsimInvalid) {
@@ -621,25 +638,8 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     }
 
     if (vatsimState.status === "error") {
-      const last = vatsimState.pilot;
-      if (last) {
-        const pos = toLocal(ap.data.origin, last.latitude, last.longitude);
-        const distM = Math.hypot(pos[0], pos[1]);
-        const near = distM <= VATSIM_NEAR_AIRPORT_M;
-        vatsimLocalPos = near ? pos : null;
-        if (near) {
-          const { title } = formatPilotSummary(last, pos, near, distM);
-          map.setAircraft({
-            at: pos,
-            heading: last.heading,
-            callsign: last.callsign || String(last.cid),
-            title,
-            stale: true,
-            track: vatsimTrack,
-          });
-        } else {
-          map.setAircraft(null);
-        }
+      if (vatsimState.pilot) {
+        syncPilotOnMap(vatsimState.pilot, true);
       } else {
         vatsimLocalPos = null;
         map.setAircraft(null);
@@ -652,27 +652,12 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       return;
     }
 
-    const pilot = vatsimState.pilot;
-    const pos = toLocal(ap.data.origin, pilot.latitude, pilot.longitude);
-    const distM = Math.hypot(pos[0], pos[1]);
-    const near = distM <= VATSIM_NEAR_AIRPORT_M;
-    vatsimLocalPos = near ? pos : null;
-    const { label, title } = formatPilotSummary(pilot, pos, near, distM);
-    if (near) {
-      map.setAircraft({
-        at: pos,
-        heading: pilot.heading,
-        callsign: pilot.callsign || String(pilot.cid),
-        title,
-        track: vatsimTrack,
-      });
-      if (autoCenterPending) {
-        autoCenterPending = false;
-        centerOnAircraft();
-      }
-    } else {
+    const { near, label } = syncPilotOnMap(vatsimState.pilot, false);
+    if (near && autoCenterPending) {
       autoCenterPending = false;
-      map.setAircraft(null);
+      centerOnAircraft();
+    } else if (!near) {
+      autoCenterPending = false;
     }
     const locateBtn = near
       ? `<button type="button" class="vatsim-locate" id="vatsim-locate">${esc(t("vatsimLocate"))}</button>`

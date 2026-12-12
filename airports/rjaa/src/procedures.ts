@@ -14,33 +14,17 @@
 // ATC instructions always take precedence.
 import type { Group } from "./airport.ts";
 import type { Text } from "./i18n.ts";
+import { lookupTemplates, type BaseTemplate, type FlowDef, type ProcedureTable } from "../../../src/shared/plan.ts";
 
 export type FlowId = "S" | "N";
-export interface Flow {
-  id: FlowId;
-  name: Text;
-  arr: string[];
-  dep: string[];
-}
+export type Flow = FlowDef<FlowId>;
+export type Template = BaseTemplate<FlowId>;
+type Table = ProcedureTable<Group, Template>;
+
 export const FLOWS: Flow[] = [
   { id: "S", name: { en: "South wind (16)", ja: "南風運用（16）" }, arr: ["16R", "16L"], dep: ["16L", "16R"] },
   { id: "N", name: { en: "North wind (34)", ja: "北風運用（34）" }, arr: ["34L", "34R"], dep: ["34R", "34L"] },
 ];
-
-export interface Template {
-  via: string[];
-  /** departure: runway entry / holding point taxiway */
-  entry?: string;
-  note?: Text;
-  /** arrival: recommended turn-off side */
-  side?: "L" | "R";
-  flows?: FlowId[];
-  /** the published taxiways must be flown even when a direct line is shorter */
-  strict?: boolean;
-  /** arrival: only for stands whose number is inside one of these inclusive ranges */
-  stands?: [number, number][];
-}
-type Table = Record<string, Partial<Record<Group, Template[]>>>;
 
 // Arrivals: the Taxiing Charts (RJAA AD 2.20 §2.3, 2.5, 2.7, 2.9, 2.11) define
 // the one-way flow from the runway exits to the apron gateways (enforced in
@@ -112,14 +96,5 @@ export const LVP_DEP_NOTE: Text = {
   ja: "CAT II/III（低視程）· K, S6, C, W · A1/A2 から離陸",
 };
 
-export function templates(table: Table, rwy: string, group: Group, flow: FlowId): Template[] {
-  const list = (table[rwy]?.[group] ?? []).filter((t) => !t.flows || t.flows.includes(flow));
-  return list.length ? list : [{ via: [], note: { en: "No published route; shortest path used", ja: "標準ルートなし · 最短経路を使用" } }];
-}
-
-/**
- * Arrival exits that are taxied to the end of their own taxiway before turning
- * off, instead of taking the first connector. Narita's normal turn-offs (A6/A7
- * on runway A, B6/B7 on runway B) are short connectors, so this is empty.
- */
-export const EXIT_RUNOUT = new Set<string>();
+export const templates = (table: Table, rwy: string, group: Group, flow: FlowId): Template[] =>
+  lookupTemplates(table, rwy, group, flow);

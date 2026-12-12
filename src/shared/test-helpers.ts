@@ -1,5 +1,6 @@
 // Shared geometry and loop/reversal checks for airport route test scripts.
-import { dist, type Stand, type XY } from "./airport.ts";
+import { dist, type Airport, type Stand, type XY } from "./airport.ts";
+import type { BasePlanOption, BasePlanRequest, FlowDef } from "./plan.ts";
 
 export function standPoints(s: Stand): XY[] {
   const pts: XY[] = [];
@@ -90,4 +91,79 @@ export function crossing(line: XY[]) {
     }
   }
   return null;
+}
+
+export function runWindingLoopCheck<FlowId extends string, Group extends string>(cfg: {
+  ap: Airport<Group>;
+  flows: FlowDef<FlowId>[];
+  plan: (ap: Airport<Group>, req: BasePlanRequest<FlowId>) => BasePlanOption[];
+  stands: string[];
+}): number {
+  const { ap, flows, plan, stands } = cfg;
+  let bad = 0, total = 0;
+  for (const f of flows) {
+    for (const mode of ["arr", "dep"] as const) {
+      for (const rwy of mode === "arr" ? f.arr : f.dep) {
+        const points = mode === "arr" ? [undefined, ...ap.exits(rwy).map((e) => e.ref + e.side)] : [undefined];
+        for (const stand of stands) {
+          const spot = ap.stand(stand);
+          if (!spot) throw new Error(`unknown stand ${stand}`);
+          for (const point of points) {
+            for (const o of plan(ap, { mode, flow: f.id, runway: rwy, stand, point })) {
+              total++;
+              const w = worstWinding(graphLine(o.line, mode, spot));
+              if (w > 200) {
+                bad++;
+                console.log(`${f.id} ${mode} ${rwy} ${point ?? "auto"} spot ${stand}: ${Math.round(w)}°  ${o.summary}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  console.log(`${bad} / ${total} routes wind more than 200° within 400 m`);
+  return bad;
+}
+
+export function runRevisitLoopCheck<FlowId extends string, Group extends string>(cfg: {
+  label: string;
+  ap: Airport<Group>;
+  flows: FlowDef<FlowId>[];
+  plan: (ap: Airport<Group>, req: BasePlanRequest<FlowId>) => BasePlanOption[];
+  stands: string[];
+  depHalfOnly?: boolean;
+  filterStandSide?: boolean;
+}): number {
+  const { label, ap, flows, plan, stands, depHalfOnly, filterStandSide } = cfg;
+  let bad = 0, total = 0;
+  for (const f of flows) {
+    for (const mode of ["arr", "dep"] as const) {
+      for (const rwy of mode === "arr" ? f.arr : f.dep) {
+        const refStand = ap.data.stands[0];
+        const side = filterStandSide ? ap.sideOf(rwy, [refStand.x, refStand.y]) : undefined;
+        const maxDepS = depHalfOnly ? (ap.end(rwy).sMax - ap.end(rwy).sMin) * 0.5 : Infinity;
+        const points = mode === "arr"
+          ? [undefined, ...ap.exits(rwy).filter((e) => !side || e.side === side).map((e) => e.ref + e.side)]
+          : [undefined, ...ap.junctions(rwy).filter((j) => (!side || j.side === side) && j.s < maxDepS).map((j) => j.ref)];
+        for (const stand of stands) {
+          const spot = ap.stand(stand);
+          if (!spot) throw new Error(`unknown stand ${stand}`);
+          for (const point of points) {
+            for (const o of plan(ap, { mode, flow: f.id, runway: rwy, stand, point })) {
+              total++;
+              const line = graphLine(o.line, mode, spot);
+              const loop = revisit(line) ?? crossing(line);
+              if (loop) {
+                bad++;
+                console.log(`${f.id} ${mode} ${rwy} ${point ?? "auto"} spot ${stand}: loop near point ${loop.at} — ${o.summary}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  console.log(`${bad} / ${total} ${label} routes revisit or cross themselves`);
+  return bad;
 }

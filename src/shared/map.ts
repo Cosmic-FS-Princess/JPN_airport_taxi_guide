@@ -264,7 +264,7 @@ export class MapView {
     const r = end.runway;
     el("line", {
       x1: r.p0[0], y1: -r.p0[1], x2: r.p1[0], y2: -r.p1[1], class: "rwy-active", "stroke-width": r.width + 50,
-    }, this.overlay).classList.add("rwy-active");
+    }, this.overlay);
     // direction arrow before the threshold
     const back = mode === "arr" ? 900 : -60;
     const at: XY = [end.thr[0] - end.u[0] * back, end.thr[1] - end.u[1] * back];

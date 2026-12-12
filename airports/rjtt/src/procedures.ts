@@ -5,34 +5,18 @@
 // ATC instructions always take precedence.
 import type { Group } from "./airport.ts";
 import type { Text } from "./i18n.ts";
+import { lookupTemplates, type BaseTemplate, type FlowDef, type ProcedureTable } from "../../../src/shared/plan.ts";
 
 export type FlowId = "N" | "SA" | "SC";
-export interface Flow {
-  id: FlowId;
-  name: Text;
-  arr: string[];
-  dep: string[];
-}
+export type Flow = FlowDef<FlowId>;
+export type Template = BaseTemplate<FlowId>;
+type Table = ProcedureTable<Group, Template>;
+
 export const FLOWS: Flow[] = [
   { id: "N", name: { en: "North flow", ja: "北風運用" }, arr: ["34L", "34R"], dep: ["34R", "05"] },
   { id: "SA", name: { en: "South flow · Bay", ja: "南風運用 · 好天時" }, arr: ["22", "23"], dep: ["16L", "16R"] },
   { id: "SC", name: { en: "South flow · City", ja: "南風運用 · 都心ルート" }, arr: ["16L", "16R"], dep: ["16R", "22"] },
 ];
-
-export interface Template {
-  via: string[];
-  /** departure: runway entry / holding point taxiway */
-  entry?: string;
-  note?: Text;
-  /** arrival: recommended turn-off side */
-  side?: "L" | "R";
-  flows?: FlowId[];
-  /** the published taxiways must be flown even when a direct line is shorter */
-  strict?: boolean;
-  /** only for stands whose parsed number is inside one of these inclusive ranges */
-  stands?: [number, number][];
-}
-type Table = Record<string, Partial<Record<Group, Template[]>>>;
 
 // Stand ranges (non-numeric stands are mapped in plan.ts: VN/VS -> 400, RU/WA -> 700).
 const T1_MAIN: [number, number][] = [[1, 34], [201, 214]];
@@ -209,10 +193,8 @@ export const DEPARTURES: Table = {
   },
 };
 
-export function templates(table: Table, rwy: string, group: Group, flow: FlowId): Template[] {
-  const list = (table[rwy]?.[group] ?? []).filter((t) => !t.flows || t.flows.includes(flow));
-  return list.length ? list : [{ via: [], note: { en: "No published route; shortest path used", ja: "標準ルートなし · 最短経路を使用" } }];
-}
+export const templates = (table: Table, rwy: string, group: Group, flow: FlowId): Template[] =>
+  lookupTemplates(table, rwy, group, flow);
 
 /**
  * Arrival exits that are taxied to the end of their own taxiway before turning

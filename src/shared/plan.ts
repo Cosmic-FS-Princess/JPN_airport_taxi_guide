@@ -1,6 +1,14 @@
-// Shared route planning helpers used by all five airport guides.
+// Shared route planning helpers used by all six airport guides.
 import type { Airport, Exit, Leg, Stand, XY } from "./airport.ts";
+import type { Text } from "./i18n.ts";
 import { route, steps, type RouteResult, type Step } from "./router.ts";
+
+export interface FlowDef<FlowId extends string = string> {
+  id: FlowId;
+  name: Text;
+  arr: string[];
+  dep: string[];
+}
 
 export interface BasePlanRequest<FlowId extends string = string> {
   mode: "arr" | "dep";
@@ -11,14 +19,38 @@ export interface BasePlanRequest<FlowId extends string = string> {
   point?: string;
 }
 
-export interface BaseTemplate {
+export interface BaseTemplate<FlowId extends string = string> {
   via: string[];
+  /** departure: runway entry / holding point taxiway */
   entry?: string;
-  note?: { en: string; ja: string };
+  note?: Text;
+  /** arrival: recommended turn-off side */
   side?: "L" | "R";
+  /** arrival: exit keys (`ref` + side) belonging to this standard route */
   exits?: string[];
+  flows?: FlowId[];
+  /** inclusive stand-number ranges using this route */
   stands?: [number, number][];
+  /** the published taxiways must be flown even when a direct line is shorter */
   strict?: boolean;
+}
+
+export type ProcedureTable<Group extends string, T extends BaseTemplate = BaseTemplate> =
+  Record<string, Partial<Record<Group, T[]>>>;
+
+const FALLBACK_TEMPLATE_NOTE: Text = {
+  en: "No published route; shortest path used",
+  ja: "標準ルートなし · 最短経路を使用",
+};
+
+export function lookupTemplates<FlowId extends string, Group extends string>(
+  table: ProcedureTable<Group, BaseTemplate<FlowId>>,
+  rwy: string,
+  group: Group,
+  flow: FlowId,
+): BaseTemplate<FlowId>[] {
+  const list = (table[rwy]?.[group] ?? []).filter((t) => !t.flows || t.flows.includes(flow));
+  return list.length ? list : [{ via: [], note: FALLBACK_TEMPLATE_NOTE }];
 }
 
 export interface BasePlanOption<T extends BaseTemplate = BaseTemplate> {
@@ -143,25 +175,25 @@ export function bestIndex<O extends { missed: string[]; length: number }>(opts: 
   return bi;
 }
 
-export interface StandardPlanConfig<FlowId extends string, Group extends string, T extends BaseTemplate> {
+export interface StandardPlanConfig<FlowId extends string, Group extends string> {
   minExitS: number;
   likelyExitS: number;
-  templates: (mode: "arr" | "dep", runway: string, group: Group, flow: FlowId) => T[];
+  templates: (mode: "arr" | "dep", runway: string, group: Group, flow: FlowId) => BaseTemplate<FlowId>[];
   parseStandRef?: (ref: string) => number;
   excludeStopEnd?: boolean;
   preferSameSideDep?: boolean;
 }
 
-export function planStandard<FlowId extends string, Group extends string, T extends BaseTemplate>(
+export function planStandard<FlowId extends string, Group extends string>(
   ap: Airport<Group>,
   req: BasePlanRequest<FlowId>,
-  cfg: StandardPlanConfig<FlowId, Group, T>,
-): BasePlanOption<T>[] {
+  cfg: StandardPlanConfig<FlowId, Group>,
+): BasePlanOption<BaseTemplate<FlowId>>[] {
   const stand = ap.stand(req.stand);
   if (!stand) return [];
   const { standLine, goalDir } = standLeadLine(stand);
   const own = ap.runway(req.runway).id;
-  const out: BasePlanOption<T>[] = [];
+  const out: BasePlanOption<BaseTemplate<FlowId>>[] = [];
   const parseRef = cfg.parseStandRef;
 
   if (req.mode === "arr") {
@@ -175,7 +207,7 @@ export function planStandard<FlowId extends string, Group extends string, T exte
     };
     let list = filterByStand(cfg.templates("arr", req.runway, stand.group, req.flow), stand.ref, parseRef);
     if (req.point && !list.some((t) => !t.exits || t.exits.includes(req.point!))) {
-      list = [{ via: [], note: { en: "Shortest route from the selected exit.", ja: "選択した退路からの最短経路を使用します。" } } as unknown as T];
+      list = [{ via: [], note: { en: "Shortest route from the selected exit.", ja: "選択した退路からの最短経路を使用します。" } }];
     }
     const endS = ap.end(req.runway).sMax;
     for (const t of list) {
@@ -190,7 +222,7 @@ export function planStandard<FlowId extends string, Group extends string, T exte
       if (sameSide.length) candidates = sameSide;
       if (!req.point && t.side && candidates.some((e) => e.side === t.side)) candidates = candidates.filter((e) => e.side === t.side);
 
-      let best: BasePlanOption<T> | null = null;
+      let best: BasePlanOption<BaseTemplate<FlowId>> | null = null;
       let bestScore = Infinity;
       for (const exit of candidates) {
         const r = route(ap, { start: exit.node, firstHop: exit.next, goal: stand.entry, via: t.via, ownRunway: own, goalDir });
@@ -211,7 +243,7 @@ export function planStandard<FlowId extends string, Group extends string, T exte
     const standSide = ap.sideOf(req.runway, [stand.x, stand.y]);
     let list = filterByStand(cfg.templates("dep", req.runway, stand.group, req.flow), stand.ref, parseRef);
     if (req.point && !list.some((t) => !t.entry || t.entry === req.point)) {
-      list = [{ via: [], note: { en: "Shortest route to the selected runway entry.", ja: "選択した滑走路進入点への最短経路を使用します。" } } as unknown as T];
+      list = [{ via: [], note: { en: "Shortest route to the selected runway entry.", ja: "選択した滑走路進入点への最短経路を使用します。" } }];
     }
     for (const t of list) {
       const want = req.point ?? t.entry;

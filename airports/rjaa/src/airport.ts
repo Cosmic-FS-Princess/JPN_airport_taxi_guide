@@ -12,8 +12,6 @@ export type Stand = BaseStand<Group>;
 
 export class Airport extends BaseAirport<Group> {
   constructor(data: RawData) {
-    super(data, {
-      exitAngleLimit: (ident) => (ident === "23" ? 115 : 100),
-    });
+    super(data);
   }
 }
