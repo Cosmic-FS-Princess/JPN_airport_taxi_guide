@@ -2,9 +2,7 @@
 import "./style.css";
 import "./chooser.css";
 import { PREVIEWS } from "./previews.ts";
-
-type Lang = "en" | "ja";
-type Text = Record<Lang, string>;
+import type { Lang, Text } from "./shared/i18n.ts";
 
 const S = {
   pageTitle: { en: "Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha & New Chitose", ja: "日本の空港タクシーガイド — 羽田・成田・伊丹・関西・那覇・新千歳" },
@@ -25,8 +23,8 @@ const S = {
   rjaaName: { en: "Narita", ja: "成田" },
   rjaaCode: { en: "RJAA · Narita International", ja: "RJAA · 成田国際空港" },
   rjaaDesc: {
-    en: "Parallel 16R/34R and 16L/34L. AIP Japan departure routes, apron gateways, and CAT II/III low-visibility taxiing.",
-    ja: "16R/34R と 16L/34L の並行滑走路。AIP Japan の出発ルート、エプロンゲート、CAT II/III の低視程運用に対応しています。",
+    en: "Parallel 16R/34L and 16L/34R. AIP Japan departure routes, apron gateways, and CAT II/III low-visibility taxiing.",
+    ja: "16R/34L と 16L/34R の並行滑走路。AIP Japan の出発ルート、エプロンゲート、CAT II/III の低視程運用に対応しています。",
   },
   rjooName: { en: "Itami", ja: "伊丹" },
   rjooCode: { en: "RJOO · Osaka International", ja: "RJOO · 大阪国際空港" },
@@ -120,7 +118,7 @@ function renderLang() {
   requestAnimationFrame(() => moveThumb(lang));
 }
 
-/** Re-render every translated string and point both guide links at the chosen language. */
+/** Re-render every translated string and point all guide links at the chosen language. */
 function apply() {
   document.documentElement.lang = lang;
   document.title = S.pageTitle[lang];

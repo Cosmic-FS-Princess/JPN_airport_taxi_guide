@@ -1,7 +1,7 @@
 // Full sweep: every stand, runway and mode. Flags missing routes, skipped
 // published taxiways, and routes that are far longer than the direct line.
 import { readFileSync } from "node:fs";
-import { Airport, dist, type XY } from "../src/airport.ts";
+import { Airport } from "../src/airport.ts";
 import { plan } from "../src/plan.ts";
 import { FLOWS } from "../src/procedures.ts";
 

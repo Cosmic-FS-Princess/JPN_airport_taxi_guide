@@ -1,5 +1,5 @@
 // Turns a user selection into one routed option per published template for RJAA.
-import { dist, type Airport, type Leg, type XY } from "./airport.ts";
+import { dist, type Airport, type XY } from "./airport.ts";
 import { ARRIVALS, DEPARTURES, LVP, LVP_DEP_NOTE, templates, type FlowId, type Template } from "./procedures.ts";
 import {
   buildArrivalOption,
@@ -11,7 +11,7 @@ import {
   type BasePlanOption,
   type BasePlanRequest,
 } from "../../../src/shared/plan.ts";
-import { route, steps, type RouteResult, type RouterHooks } from "../../../src/shared/router.ts";
+import { route, steps, type RouteRequest, type RouteResult, type RouterHooks } from "../../../src/shared/router.ts";
 
 export interface PlanRequest extends BasePlanRequest<FlowId> {
   /** low-visibility (CAT II/III) operations */
@@ -235,6 +235,38 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
 
   const gws = gatewayCandidates([stand.x, stand.y]);
   const routerHooks = naritaRouter(req.mode, req.runway, !!req.lvp, req.point);
+  const isClean = (r: RouteResult) =>
+    new Set(r.nodes).size === r.nodes.length && maxReversal(r.nodes.map((n) => ap.xy[n])) <= 130;
+
+  const resolveGatewayChoices = (mode: "arr" | "dep", base: RouteResult, routeReq: RouteRequest) => {
+    const tried: { r: RouteResult; gw: Gateway | undefined }[] = [];
+    const onPath = gatewaysOnPath(base.nodes, mode);
+    if (base.missed.length === 0 && isClean(base) && onPath.length) {
+      tried.push({ r: base, gw: onPath[0] });
+    } else {
+      const cands: Gateway[] = [];
+      for (const gw of [...onPath.slice(0, 1), ...gws.slice(0, 4)]) {
+        if (!cands.some((c) => c.r === gw.r)) cands.push(gw);
+      }
+      for (const gw of cands) {
+        const r = route(ap, { ...routeReq, mustPass: gw.n }, routerHooks);
+        if (r) tried.push({ r, gw });
+      }
+    }
+    if (!tried.length) tried.push({ r: base, gw: undefined });
+    const clean = tried.filter(({ r }) => isClean(r));
+    let choices = clean.length ? clean : [{ r: base, gw: undefined as Gateway | undefined }];
+    const baseGw = findGateway(ap, base.nodes, mode);
+    const close = choices.filter(({ r }) => r.length <= base.length * 1.05);
+    if (close.length) choices = close;
+    else if (baseGw && base.missed.length === 0) choices = [{ r: base, gw: undefined }];
+    return choices;
+  };
+
+  const resolveGatewayTag = (mode: "arr" | "dep", r: RouteResult, gw: Gateway | undefined) =>
+    gw
+      ? { ref: gw.r, at: gw.p }
+      : findGateway(ap, r.nodes, mode) ?? (gws[0] ? { ref: gws[0].r, at: gws[0].p } : undefined);
 
   if (req.mode === "arr") {
     const exits = ap.exits(req.runway);
@@ -266,40 +298,13 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
       let best: PlanOption | null = null;
       let bestScore = Infinity;
       for (const exit of candidates) {
-        const base = route(ap, {
+        const routeReq: RouteRequest = {
           start: exit.node, firstHop: exit.next, goal: stand.entry, via: t.via, ownRunway: own, goalDir,
-        }, routerHooks);
+        };
+        const base = route(ap, routeReq, routerHooks);
         if (!base) continue;
 
-        const tried: { r: RouteResult; gw: Gateway | undefined }[] = [];
-        const onPath = gatewaysOnPath(base.nodes, "arr");
-        const baseClean = base.missed.length === 0 && new Set(base.nodes).size === base.nodes.length
-          && maxReversal(base.nodes.map((n) => ap.xy[n])) <= 130;
-        if (baseClean && onPath.length) {
-          tried.push({ r: base, gw: onPath[0] });
-        } else {
-          const cands: Gateway[] = [];
-          for (const gw of [...onPath.slice(0, 1), ...gws.slice(0, 4)]) {
-            if (!cands.some((c) => c.r === gw.r)) cands.push(gw);
-          }
-          for (const gw of cands) {
-            const r = route(ap, {
-              start: exit.node, firstHop: exit.next, goal: stand.entry, via: t.via, ownRunway: own,
-              goalDir, mustPass: gw.n,
-            }, routerHooks);
-            if (r) tried.push({ r, gw });
-          }
-        }
-        if (!tried.length) tried.push({ r: base, gw: undefined });
-        const clean = tried.filter(({ r }) =>
-          new Set(r.nodes).size === r.nodes.length && maxReversal(r.nodes.map((n) => ap.xy[n])) <= 130);
-        let choices = clean.length ? clean : [{ r: base, gw: undefined as Gateway | undefined }];
-        const baseGw = findGateway(ap, base.nodes, "arr");
-        const close = choices.filter(({ r }) => r.length <= base.length * 1.05);
-        if (close.length) choices = close;
-        else if (baseGw && base.missed.length === 0) choices = [{ r: base, gw: undefined }];
-
-        for (const { r, gw } of choices) {
+        for (const { r, gw } of resolveGatewayChoices("arr", base, routeReq)) {
           const loop = new Set(r.nodes).size < r.nodes.length;
           const score = r.length + Math.max(0, exit.s - LIKELY_EXIT_S) * 2 + exit.angle * 3
             + r.missed.length * 4000 + (gw ? dist([stand.x, stand.y], gw.p) * 0.15 : 0)
@@ -309,9 +314,7 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
           const st = steps(ap, r, own);
           best = {
             ...buildArrivalOption(ap, t, exit, stand, standLine, own, r, st),
-            gateway: gw
-              ? { ref: gw.r, at: gw.p }
-              : findGateway(ap, r.nodes, "arr") ?? (gws[0] ? { ref: gws[0].r, at: gws[0].p } : undefined),
+            gateway: resolveGatewayTag("arr", r, gw),
           };
         }
       }
@@ -331,44 +334,16 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
         : req.point ?? t.entry;
       const entry = (want && junctions.find((j) => j.ref === want)) || junctions[0];
       if (!entry) continue;
-      const base = route(ap, {
-        start: stand.entry, goal: entry.node, goalFrom: (entry as Leg).next, via: t.via, ownRunway: own,
+      const routeReq: RouteRequest = {
+        start: stand.entry, goal: entry.node, goalFrom: entry.next, via: t.via, ownRunway: own,
         startDir: goalDir && [-goalDir[0], -goalDir[1]],
-      }, routerHooks);
+      };
+      const base = route(ap, routeReq, routerHooks);
       if (!base) continue;
-
-      const tried: { r: RouteResult; gw: Gateway | undefined }[] = [];
-      const onPath = gatewaysOnPath(base.nodes, "dep");
-      const baseClean = base.missed.length === 0 && new Set(base.nodes).size === base.nodes.length
-        && maxReversal(base.nodes.map((n) => ap.xy[n])) <= 130;
-      if (baseClean && onPath.length) {
-        tried.push({ r: base, gw: onPath[0] });
-      } else {
-        const cands: Gateway[] = [];
-        for (const gw of [...onPath.slice(0, 1), ...gws.slice(0, 4)]) {
-          if (!cands.some((c) => c.r === gw.r)) cands.push(gw);
-        }
-        for (const gw of cands) {
-          const r = route(ap, {
-            start: stand.entry, goal: entry.node, goalFrom: (entry as Leg).next, via: t.via, ownRunway: own,
-            startDir: goalDir && [-goalDir[0], -goalDir[1]],
-            mustPass: gw.n,
-          }, routerHooks);
-          if (r) tried.push({ r, gw });
-        }
-      }
-      if (!tried.length) tried.push({ r: base, gw: undefined });
-      const clean = tried.filter(({ r }) =>
-        new Set(r.nodes).size === r.nodes.length && maxReversal(r.nodes.map((n) => ap.xy[n])) <= 130);
-      let choices = clean.length ? clean : [{ r: base, gw: undefined as Gateway | undefined }];
-      const baseGw = findGateway(ap, base.nodes, "dep");
-      const close = choices.filter(({ r }) => r.length <= base.length * 1.05);
-      if (close.length) choices = close;
-      else if (baseGw && base.missed.length === 0) choices = [{ r: base, gw: undefined }];
 
       let best: PlanOption | null = null;
       let bestScore = Infinity;
-      for (const { r, gw } of choices) {
+      for (const { r, gw } of resolveGatewayChoices("dep", base, routeReq)) {
         const loop = new Set(r.nodes).size < r.nodes.length;
         const score = r.length + r.missed.length * 4000 + (gw ? dist([stand.x, stand.y], gw.p) * 0.1 : 0) + (loop ? 1e6 : 0);
         if (best && bestScore <= score) continue;
@@ -376,9 +351,7 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
         const st = steps(ap, r, own);
         best = {
           ...buildDepartureOption(ap, t, entry, stand, standLine, req.runway, own, r, st),
-          gateway: gw
-            ? { ref: gw.r, at: gw.p }
-            : findGateway(ap, r.nodes, "dep") ?? (gws[0] ? { ref: gws[0].r, at: gws[0].p } : undefined),
+          gateway: resolveGatewayTag("dep", r, gw),
         };
       }
       if (best) out.push(best);

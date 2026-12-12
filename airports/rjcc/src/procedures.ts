@@ -12,35 +12,17 @@
 // ATC instructions always take precedence.
 import type { Group } from "./airport.ts";
 import type { Text } from "./i18n.ts";
+import { lookupTemplates, type BaseTemplate, type FlowDef, type ProcedureTable } from "../../../src/shared/plan.ts";
 
 export type FlowId = "N" | "S";
-export interface Flow {
-  id: FlowId;
-  name: Text;
-  arr: string[];
-  dep: string[];
-}
+export type Flow = FlowDef<FlowId>;
+export type Template = BaseTemplate<FlowId>;
+type Table = ProcedureTable<Group, Template>;
+
 export const FLOWS: Flow[] = [
   { id: "N", name: { en: "North flow (01)", ja: "北風運用（01）" }, arr: ["01R", "01L"], dep: ["01L", "01R"] },
   { id: "S", name: { en: "South flow (19)", ja: "南風運用（19）" }, arr: ["19L", "19R"], dep: ["19R", "19L"] },
 ];
-
-export interface Template {
-  via: string[];
-  /** departure: runway entry / holding point taxiway */
-  entry?: string;
-  note?: Text;
-  /** arrival: recommended turn-off side */
-  side?: "L" | "R";
-  /** arrival: exit keys (`ref` + side) belonging to this standard route */
-  exits?: string[];
-  flows?: FlowId[];
-  /** inclusive stand-number ranges using this route */
-  stands?: [number, number][];
-  /** the published taxiways must be flown even when a direct line is shorter */
-  strict?: boolean;
-}
-type Table = Record<string, Partial<Record<Group, Template[]>>>;
 
 const NOTE_01R_ARR: Text = {
   en: "Vacate RWY 01R left onto B4/B5, hold short of RWY 01L/19R and cross onto D/J when cleared.",
@@ -131,7 +113,5 @@ export const DEPARTURES: Table = {
   },
 };
 
-export function templates(table: Table, rwy: string, group: Group, flow: FlowId): Template[] {
-  const list = (table[rwy]?.[group] ?? []).filter((t) => !t.flows || t.flows.includes(flow));
-  return list.length ? list : [{ via: [], note: { en: "No published route; shortest path used", ja: "標準ルートなし · 最短経路を使用" } }];
-}
+export const templates = (table: Table, rwy: string, group: Group, flow: FlowId): Template[] =>
+  lookupTemplates(table, rwy, group, flow);

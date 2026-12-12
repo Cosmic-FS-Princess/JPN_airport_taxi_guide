@@ -1,5 +1,5 @@
 // Turns a user selection into one routed option per published template for RJTT.
-import { dist, type Airport, type Exit, type Group, type Leg } from "./airport.ts";
+import { dist, type Airport, type Exit, type Group } from "./airport.ts";
 import { ARRIVALS, DEPARTURES, EXIT_RUNOUT, templates, type FlowId, type Template } from "./procedures.ts";
 import {
   buildArrivalOption,
@@ -234,7 +234,7 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
         ? [...t.via.slice(0, -1), entry.ref]
         : t.via;
       const r = route(ap, {
-        start: stand.entry, goal: entry.node, goalFrom: (entry as Leg).next, via, ownRunway: own,
+        start: stand.entry, goal: entry.node, goalFrom: entry.next, via, ownRunway: own,
         startDir: goalDir && [-goalDir[0], -goalDir[1]],
       }, hooks);
       if (!r) continue;

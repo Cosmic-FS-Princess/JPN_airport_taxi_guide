@@ -6,7 +6,7 @@
 //
 //   node scripts/make-previews.mjs
 //
-// Re-run this after refreshing either airport's data via src/data/*.json.
+// Re-run this after refreshing any airport's data via src/data/*.json.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const AIRPORTS = [
