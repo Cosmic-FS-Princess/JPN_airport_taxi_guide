@@ -3,6 +3,7 @@ import "./style.css";
 import "./chooser.css";
 import { PREVIEWS } from "./previews.ts";
 import type { Lang, Text } from "./shared/i18n.ts";
+import { initializeSnow } from "./snow.ts";
 
 const S = {
   pageTitle: { en: "Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha & New Chitose", ja: "日本の空港タクシーガイド — 羽田・成田・伊丹・関西・那覇・新千歳" },
@@ -142,3 +143,4 @@ for (const host of document.querySelectorAll<HTMLElement>("[data-preview]")) {
 }
 
 apply();
+initializeSnow();
