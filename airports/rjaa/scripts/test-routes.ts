@@ -63,10 +63,10 @@ for (const c of flowChecks) {
   if (c.entryIs && o.entry?.ref !== c.entryIs) { failures++; console.log(`FLOW FAIL ${c.label}: entry ${o.entry?.ref} !== ${c.entryIs}`); }
 }
 
-// Node-only stands pinned to their true AIP apron taxilane (never outer C/K/W/M1/H4 across grass).
+// Node-only stands pinned to their true AIP entry taxiway/taxilane.
 const expectedStandEntry: [string, string][] = [
   ["54L", "T"], ["87", "P"], ["100F", "P2"], ["101", "P3"], ["105", "P2"], ["164", "P2"],
-  ["191", "T"], ["192", "T"], ["231C", "Q4"], ["232", "Q4"], ["403", "P"],
+  ["191", "T"], ["192", "T"], ["231", "W"], ["231A", "W"], ["231B", "W"], ["231C", "W"], ["232", "W"], ["403", "P"],
   ["421", "S"], ["423", "S"], ["425", "S"], ["426", "S"],
   ["505", "D3"], ["508", "M"], ["509", "M"], ["510", "M"], ["511", "M"], ["512", "M"],
   ["702", "D2"], ["707", "D2"], ["710", "D2"], ["805", "M"], ["808", "M"], ["905", "N3"],
@@ -77,6 +77,21 @@ for (const [ref, wantRef] of expectedStandEntry) {
   if (!s || !refs.has(wantRef)) {
     failures++;
     console.log(`BAD ENTRY TAXILANE spot ${ref}: want ${wantRef}, got [${[...refs].join(",")}]`);
+  }
+}
+// Stands 231/231A/231B/231C/232 open directly onto W and must depart 16R NW via W without detouring into Q/Q4.
+for (const ref of ["231", "231A", "231B", "231C", "232"]) {
+  const dep = plan(ap, { mode: "dep", flow: "S", runway: "16R", stand: ref })[0];
+  const depRefs = dep?.steps.map((s) => s.ref).filter(Boolean) ?? [];
+  if (!dep || depRefs[0] !== "W" || dep.length > 900 || dep.missed.length || depRefs.includes("Q4") || depRefs.includes("Q")) {
+    failures++;
+    console.log(`BAD W-STAND DEP 16R ${ref}: len=${dep?.length.toFixed(0)} missed=[${dep?.missed}] ${dep?.summary}`);
+  }
+  const arr = plan(ap, { mode: "arr", flow: "S", runway: "16R", stand: ref })[0];
+  const arrRefs = arr?.steps.map((s) => s.ref).filter(Boolean) ?? [];
+  if (!arr || arrRefs[arrRefs.length - 1] !== "W" || arr.missed.length) {
+    failures++;
+    console.log(`BAD W-STAND ARR 16R ${ref}: missed=[${arr?.missed}] ${arr?.summary}`);
   }
 }
 // Real T1 gates 23/24 sit in T1 (y > -200), not the 600 maintenance apron.
