@@ -72,6 +72,7 @@ export const COMMON_STRINGS = {
   authorCredit: { en: "By", ja: "制作" },
   repoCredit: { en: "Project on GitHub", ja: "GitHub リポジトリ" },
   allAirports: { en: "All airports", ja: "空港を選ぶ" },
+  themeToggle: { en: "Switch light or dark theme", ja: "ライト / ダークテーマを切り替え" },
   simDisclaimer: {
     en: "For flight simulation only. Reference only — follow the actual situation while taxiing.",
     ja: "フライトシミュレーター専用です。参考情報であり、走行時は実際の状況に従ってください。",
