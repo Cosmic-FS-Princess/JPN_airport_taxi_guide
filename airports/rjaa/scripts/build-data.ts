@@ -19,15 +19,15 @@ const runways = b.buildRunways([["16R", "34L"], ["16L", "34R"]]);
 // Bogus OSM nodes tagged ref=23/24 inside the 600 maintenance apron that shadow real T1 gates 23/24.
 const SKIP_STAND_NODES = new Set([3608901359, 3608901360]);
 
-// Node-only stands whose nearest edge is an outer taxiway across grass/boundary or a perpendicular
-// cross-lane; pin each to its actual AIP apron taxilane.
+// Node-only stands whose nearest edge is across grass/boundary or a perpendicular cross-lane;
+// pin each to its actual AIP entry taxiway/taxilane.
 const STAND_ENTRY_REF: Record<string, string> = {
   "54L": "T",
   "87": "P",
   "100F": "P2", "105": "P2", "101": "P3", "103": "P3",
   "164": "P2",
   "191": "T", "191L": "T", "192": "T", "192R": "T",
-  "231C": "Q4", "232": "Q4",
+  "231": "W", "231A": "W", "231B": "W", "231C": "W", "232": "W",
   "403": "P",
   "421": "S", "421L": "S", "421R": "S", "422": "S", "422L": "S", "422R": "S",
   "423": "S", "423L": "S", "423R": "S", "424": "S", "424L": "S", "424R": "S",

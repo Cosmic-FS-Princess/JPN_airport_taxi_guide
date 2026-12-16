@@ -33,6 +33,7 @@ const APRON_LOCAL_PENALTY = 2.5;
 const WRONG_FLOW = 10;
 const WRONG_CROSSOVER = 6;
 const AVOID_OUTER = 12;
+const OUTER_TAXIWAYS = new Set(["A", "W", "C", "K", "B"]);
 
 // Interior apron taxilanes that through-traffic must not cut across.
 // Excludes S6/S7 (main C↔K crossovers) and S south of S1 (y < -950, ROUTE 10 A→S→C).
@@ -235,10 +236,14 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
 
   const gws = gatewayCandidates([stand.x, stand.y]);
   const routerHooks = naritaRouter(req.mode, req.runway, !!req.lvp, req.point);
+  const standOnOuter = ap.out[stand.entry].length > 0
+    && ap.out[stand.entry].every((e) => OUTER_TAXIWAYS.has(ap.refs[ap.edgeRef[e]]));
   const isClean = (r: RouteResult) =>
     new Set(r.nodes).size === r.nodes.length && maxReversal(r.nodes.map((n) => ap.xy[n])) <= 130;
 
   const resolveGatewayChoices = (mode: "arr" | "dep", base: RouteResult, routeReq: RouteRequest) => {
+    // Stands directly on an outer taxiway (e.g. 231/232 on W) do not detour through an apron GWY.
+    if (standOnOuter) return [{ r: base, gw: undefined as Gateway | undefined }];
     const tried: { r: RouteResult; gw: Gateway | undefined }[] = [];
     const onPath = gatewaysOnPath(base.nodes, mode);
     if (base.missed.length === 0 && isClean(base) && onPath.length) {
@@ -266,7 +271,7 @@ export function plan(ap: Airport, req: PlanRequest): PlanOption[] {
   const resolveGatewayTag = (mode: "arr" | "dep", r: RouteResult, gw: Gateway | undefined) =>
     gw
       ? { ref: gw.r, at: gw.p }
-      : findGateway(ap, r.nodes, mode) ?? (gws[0] ? { ref: gws[0].r, at: gws[0].p } : undefined);
+      : findGateway(ap, r.nodes, mode) ?? (!standOnOuter && gws[0] ? { ref: gws[0].r, at: gws[0].p } : undefined);
 
   if (req.mode === "arr") {
     const exits = ap.exits(req.runway);
