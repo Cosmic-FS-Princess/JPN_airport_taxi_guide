@@ -16,27 +16,51 @@
     <meta property="og:type" content="website" />
     <title>Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha &amp; New Chitose</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      (() => {
+        const q = new URLSearchParams(location.search).get("theme");
+        let t = q;
+        if (!t) {
+          try {
+            t = localStorage.getItem("flyme-theme");
+          } catch {}
+        }
+        if (t !== "dark" && t !== "light") {
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+    <style>:where(html,body){margin:0;background:#F5F5F5;color:#141416}:where(html[data-theme="dark"],html[data-theme="dark"] body){background:#232323;color:#EAEAEF;color-scheme:dark}</style>
   </head>
-  <body class="chooser">
-    <main class="chooser">
-      <header class="topbar">
-        <div class="segmented lang" id="lang" role="tablist" data-i18n-aria="langLabel"></div>
-      </header>
+  <body class="chooser-body">
+    <div class="floating-controls">
+      <button class="flyme-chip-btn" id="theme-toggle" type="button" data-i18n-aria="themeToggle">
+        <span id="theme-icon" aria-hidden="true">☀</span>
+        <span id="theme-label" data-i18n="themeLight">Light</span>
+      </button>
+      <div class="segmented lang" id="lang" role="tablist" data-i18n-aria="langLabel"></div>
+    </div>
 
-      <section class="hero">
-        <h1 data-i18n="heading">Airport taxi guides</h1>
-        <p class="lede" data-i18n="lede">
-          Haneda, Narita, Itami, Kansai, Naha and New Chitose, one guide each. Pick an airport for standard arrival and
-          departure taxi routes, runway exits, apron gateways and turn-by-turn taxiing.
-        </p>
+    <main class="chooser">
+      <section class="hero flyme-card">
+        <div class="flyme-hero-banner">
+          <h1 data-i18n="heading">Airport taxi guides</h1>
+          <p class="lede" data-i18n="lede">
+            Haneda, Narita, Itami, Kansai, Naha and New Chitose, one guide each. Pick an airport for standard arrival
+            and departure taxi routes, runway exits, apron gateways and turn-by-turn taxiing.
+          </p>
+        </div>
       </section>
 
+      <div class="flyme-section-label" data-i18n="airportsLabel">Airport taxi guides</div>
+
       <nav class="airports" data-i18n-aria="airportsLabel" aria-label="Airport taxi guides">
-        <a class="airport glass" href="./airports/rjtt/" data-airport="rjtt" aria-labelledby="rjtt-name">
+        <a class="airport flyme-card" href="./airports/rjtt/" data-airport="rjtt" aria-labelledby="rjtt-name">
           <div class="map-thumb" data-preview="rjtt"></div>
           <div class="airport-body">
             <div class="airport-head">
-              <img class="app-icon" src="./airports/rjtt/RJTT.png" alt="" width="46" height="46" />
+              <img class="app-icon" src="./airports/rjtt/RJTT.png" alt="" width="44" height="44" />
               <div class="names">
                 <p class="code" data-i18n="rjttCode">RJTT · Tokyo International</p>
                 <h2 id="rjtt-name" data-i18n="rjttName">Haneda</h2>
@@ -47,22 +71,22 @@
               entries for every runway.
             </p>
             <div class="tags">
-              <span class="tag" data-i18n="tagRunways4">4 runways</span>
-              <span class="tag" data-i18n="tagTerminals3">3 terminals</span>
-              <span class="tag" data-i18n="tagFlows">North / South</span>
+              <span class="flyme-badge" data-i18n="tagRunways4">4 runways</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagTerminals3">3 terminals</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagFlows">North / South</span>
             </div>
-            <span class="open"
-              ><span data-i18n="openGuide">Open guide</span
-              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
-            ></span>
+            <span class="open">
+              <span data-i18n="openGuide">Open guide</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+            </span>
           </div>
         </a>
 
-        <a class="airport glass" href="./airports/rjaa/" data-airport="rjaa" aria-labelledby="rjaa-name">
+        <a class="airport flyme-card" href="./airports/rjaa/" data-airport="rjaa" aria-labelledby="rjaa-name">
           <div class="map-thumb" data-preview="rjaa"></div>
           <div class="airport-body">
             <div class="airport-head">
-              <img class="app-icon" src="./airports/rjaa/RJAA.png" alt="" width="46" height="46" />
+              <img class="app-icon" src="./airports/rjaa/RJAA.png" alt="" width="44" height="44" />
               <div class="names">
                 <p class="code" data-i18n="rjaaCode">RJAA · Narita International</p>
                 <h2 id="rjaa-name" data-i18n="rjaaName">Narita</h2>
@@ -73,22 +97,22 @@
               taxiing.
             </p>
             <div class="tags">
-              <span class="tag" data-i18n="tagRunways2">2 runways</span>
-              <span class="tag" data-i18n="tagTerminals3">3 terminals</span>
-              <span class="tag" data-i18n="tagLvp">CAT II/III</span>
+              <span class="flyme-badge" data-i18n="tagRunways2">2 runways</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagTerminals3">3 terminals</span>
+              <span class="flyme-badge flyme-badge--amber" data-i18n="tagLvp">CAT II/III</span>
             </div>
-            <span class="open"
-              ><span data-i18n="openGuide">Open guide</span
-              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
-            ></span>
+            <span class="open">
+              <span data-i18n="openGuide">Open guide</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+            </span>
           </div>
         </a>
 
-        <a class="airport glass" href="./airports/rjoo/" data-airport="rjoo" aria-labelledby="rjoo-name">
+        <a class="airport flyme-card" href="./airports/rjoo/" data-airport="rjoo" aria-labelledby="rjoo-name">
           <div class="map-thumb" data-preview="rjoo"></div>
           <div class="airport-body">
             <div class="airport-head">
-              <img class="app-icon" src="./airports/rjoo/RJOO.png" alt="" width="46" height="46" />
+              <img class="app-icon" src="./airports/rjoo/RJOO.png" alt="" width="44" height="44" />
               <div class="names">
                 <p class="code" data-i18n="rjooCode">RJOO · Osaka International</p>
                 <h2 id="rjoo-name" data-i18n="rjooName">Itami</h2>
@@ -99,21 +123,21 @@
               published arrival and departure routes.
             </p>
             <div class="tags">
-              <span class="tag" data-i18n="tagRunways2">2 runways</span>
-              <span class="tag" data-i18n="tagTerminals1">1 terminal</span>
+              <span class="flyme-badge" data-i18n="tagRunways2">2 runways</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagTerminals1">1 terminal</span>
             </div>
-            <span class="open"
-              ><span data-i18n="openGuide">Open guide</span
-              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
-            ></span>
+            <span class="open">
+              <span data-i18n="openGuide">Open guide</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+            </span>
           </div>
         </a>
 
-        <a class="airport glass" href="./airports/rjbb/" data-airport="rjbb" aria-labelledby="rjbb-name">
+        <a class="airport flyme-card" href="./airports/rjbb/" data-airport="rjbb" aria-labelledby="rjbb-name">
           <div class="map-thumb" data-preview="rjbb"></div>
           <div class="airport-body">
             <div class="airport-head">
-              <img class="app-icon" src="./airports/rjbb/RJBB.png" alt="" width="46" height="46" />
+              <img class="app-icon" src="./airports/rjbb/RJBB.png" alt="" width="44" height="44" />
               <div class="names">
                 <p class="code" data-i18n="rjbbCode">RJBB · Kansai International</p>
                 <h2 id="rjbb-name" data-i18n="rjbbName">Kansai</h2>
@@ -124,22 +148,22 @@
               standard arrival and departure taxi routes.
             </p>
             <div class="tags">
-              <span class="tag" data-i18n="tagRunways2">2 runways</span>
-              <span class="tag" data-i18n="tagTerminals2">2 terminals</span>
-              <span class="tag" data-i18n="tagFlows">North / South</span>
+              <span class="flyme-badge" data-i18n="tagRunways2">2 runways</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagTerminals2">2 terminals</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagFlows">North / South</span>
             </div>
-            <span class="open"
-              ><span data-i18n="openGuide">Open guide</span
-              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
-            ></span>
+            <span class="open">
+              <span data-i18n="openGuide">Open guide</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+            </span>
           </div>
         </a>
 
-        <a class="airport glass" href="./airports/roah/" data-airport="roah" aria-labelledby="roah-name">
+        <a class="airport flyme-card" href="./airports/roah/" data-airport="roah" aria-labelledby="roah-name">
           <div class="map-thumb" data-preview="roah"></div>
           <div class="airport-body">
             <div class="airport-head">
-              <img class="app-icon" src="./airports/roah/ROAH.png" alt="" width="46" height="46" />
+              <img class="app-icon" src="./airports/roah/ROAH.png" alt="" width="44" height="44" />
               <div class="names">
                 <p class="code" data-i18n="roahCode">ROAH · Naha Airport</p>
                 <h2 id="roah-name" data-i18n="roahName">Naha</h2>
@@ -150,22 +174,22 @@
               domestic, international and cargo aprons.
             </p>
             <div class="tags">
-              <span class="tag" data-i18n="tagRunways2">2 runways</span>
-              <span class="tag" data-i18n="tagTerminals2">2 terminals</span>
-              <span class="tag" data-i18n="tagFlows">North / South</span>
+              <span class="flyme-badge" data-i18n="tagRunways2">2 runways</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagTerminals2">2 terminals</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagFlows">North / South</span>
             </div>
-            <span class="open"
-              ><span data-i18n="openGuide">Open guide</span
-              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
-            ></span>
+            <span class="open">
+              <span data-i18n="openGuide">Open guide</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+            </span>
           </div>
         </a>
 
-        <a class="airport glass" href="./airports/rjcc/" data-airport="rjcc" aria-labelledby="rjcc-name">
+        <a class="airport flyme-card" href="./airports/rjcc/" data-airport="rjcc" aria-labelledby="rjcc-name">
           <div class="map-thumb" data-preview="rjcc"></div>
           <div class="airport-body">
             <div class="airport-head">
-              <img class="app-icon" src="./airports/rjcc/RJCC.png" alt="" width="46" height="46" />
+              <img class="app-icon" src="./airports/rjcc/RJCC.png" alt="" width="44" height="44" />
               <div class="names">
                 <p class="code" data-i18n="rjccCode">RJCC · New Chitose Airport</p>
                 <h2 id="rjcc-name" data-i18n="rjccName">New Chitose</h2>
@@ -176,19 +200,19 @@
               international, north remote and cargo aprons.
             </p>
             <div class="tags">
-              <span class="tag" data-i18n="tagRunways2">2 runways</span>
-              <span class="tag" data-i18n="tagTerminals2">2 terminals</span>
-              <span class="tag" data-i18n="tagFlows">North / South</span>
+              <span class="flyme-badge" data-i18n="tagRunways2">2 runways</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagTerminals2">2 terminals</span>
+              <span class="flyme-badge flyme-badge--neutral" data-i18n="tagFlows">North / South</span>
             </div>
-            <span class="open"
-              ><span data-i18n="openGuide">Open guide</span
-              ><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" /></svg
-            ></span>
+            <span class="open">
+              <span data-i18n="openGuide">Open guide</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
+            </span>
           </div>
         </a>
       </nav>
 
-      <footer class="chooser-footer">
+      <footer class="chooser-footer flyme-card">
         <p data-i18n="simDisclaimer">
           For flight simulation only. Not for real-world navigation — ATC instructions always take precedence.
         </p>

@@ -1,12 +1,21 @@
-// Airport chooser: bilingual copy, language switch and the six airport diagrams.
+// Airport chooser: bilingual copy, Flyme theme/language switches and the six airport diagrams.
 import "./style.css";
 import "./chooser.css";
 import { PREVIEWS } from "./previews.ts";
 import type { Lang, Text } from "./shared/i18n.ts";
+import { renderSegmented } from "./shared/segmented.ts";
+import { initTheme, type Theme } from "./shared/theme.ts";
+import { bindFadeNav } from "./shared/transition.ts";
 import { initializeSnow } from "./snow.ts";
 
 const S = {
-  pageTitle: { en: "Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha & New Chitose", ja: "日本の空港タクシーガイド — 羽田・成田・伊丹・関西・那覇・新千歳" },
+  pageTitle: {
+    en: "Japan Airport Taxi Guides — Haneda, Narita, Itami, Kansai, Naha & New Chitose",
+    ja: "日本の空港タクシーガイド — 羽田・成田・伊丹・関西・那覇・新千歳",
+  },
+  themeLight: { en: "Light", ja: "ライト" },
+  themeDark: { en: "Dark", ja: "ダーク" },
+  themeToggle: { en: "Switch light or dark theme", ja: "ライト / ダークテーマを切り替え" },
   langLabel: { en: "Language", ja: "言語" },
   airportsLabel: { en: "Airport taxi guides", ja: "空港タクシーガイド" },
   heading: { en: "Airport taxi guides", ja: "空港タクシーガイド" },
@@ -82,41 +91,47 @@ const queryLang = new URLSearchParams(location.search).get("lang");
 if (queryLang === "en" || queryLang === "ja") lang = queryLang;
 
 const langHost = document.querySelector<HTMLElement>("#lang")!;
+const themeBtn = document.querySelector<HTMLButtonElement>("#theme-toggle");
+const themeIcon = document.querySelector<HTMLElement>("#theme-icon");
+const themeLabel = document.querySelector<HTMLElement>("#theme-label");
 
-function moveThumb(value: Lang) {
-  const thumb = langHost.querySelector<HTMLElement>(".thumb");
-  const btns = [...langHost.querySelectorAll<HTMLElement>("button")];
-  const i = btns.findIndex((b) => b.dataset.v === value);
-  if (!thumb || i < 0) return;
-  thumb.style.width = `calc((100% - 4px) / ${btns.length})`;
-  thumb.style.transform = `translateX(${i * 100}%)`;
+function renderThemeButton(mode: Theme) {
+  if (themeIcon) themeIcon.textContent = mode === "dark" ? "☾" : "☀";
+  if (themeLabel) themeLabel.textContent = S[mode === "dark" ? "themeDark" : "themeLight"][lang];
+  themeBtn?.setAttribute("aria-pressed", String(mode === "dark"));
 }
 
+const theme = initTheme(renderThemeButton);
+themeBtn?.addEventListener("click", () => {
+  theme.toggleTheme();
+  if (themeIcon) {
+    themeIcon.classList.remove("is-animating");
+    void themeIcon.offsetWidth;
+    themeIcon.classList.add("is-animating");
+  }
+});
+
 function renderLang() {
-  langHost.innerHTML =
-    '<span class="thumb"></span>' +
-    ([
-      ["en", "EN"],
-      ["ja", "日本語"],
-    ] as const)
-      .map(
-        ([v, label]) =>
-          `<button type="button" role="tab" data-v="${v}" aria-selected="${v === lang}">${label}</button>`,
-      )
-      .join("");
-  langHost.querySelectorAll<HTMLButtonElement>("button").forEach((b) => {
-    b.onclick = () => {
-      lang = b.dataset.v as Lang;
+  renderSegmented(
+    langHost,
+    [
+      { v: "en", label: "EN" },
+      { v: "ja", label: "日本語" },
+    ],
+    lang,
+    (v) => {
+      lang = v as Lang;
       try {
         localStorage.setItem(LANG_KEY, lang);
       } catch {
         /* ignore */
       }
-      history.replaceState(null, "", `?lang=${lang}`);
+      const url = new URL(location.href);
+      url.searchParams.set("lang", lang);
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
       apply();
-    };
-  });
-  requestAnimationFrame(() => moveThumb(lang));
+    },
+  );
 }
 
 /** Re-render every translated string and point all guide links at the chosen language. */
@@ -134,6 +149,7 @@ function apply() {
   for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-airport]")) {
     a.href = `./airports/${a.dataset.airport}/?lang=${lang}`;
   }
+  renderThemeButton(theme.getTheme());
   renderLang();
 }
 
@@ -143,4 +159,5 @@ for (const host of document.querySelectorAll<HTMLElement>("[data-preview]")) {
 }
 
 apply();
+bindFadeNav("a[data-airport]");
 initializeSnow();

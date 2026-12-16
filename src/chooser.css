@@ -1,152 +1,255 @@
-/* Chooser page. Reuses the guides' design system (src/style.css) so the landing
-   page and the six guides read as one product: same colours, glass panels,
-   SF-based type ramp, segmented control and map styling. */
+/* ==========================================================================
+   Airport Chooser — Flyme AIOS 2 (Alive Design)
+   Canvas (#F5F5F5 / #232323) + Zero-Border Cards (#FFFFFF / #2D2D2D)
+   ========================================================================== */
 
-html:has(body.chooser) {
+html:has(body.chooser-body) {
   height: auto;
+  background: var(--flyme-bg);
 }
 
-body.chooser {
+body.chooser-body {
   height: auto;
   min-height: 100vh;
   min-height: 100dvh;
   overflow: visible;
-  background: #fff;
+  background: var(--flyme-bg);
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  body.chooser {
-    background: var(--map-bg);
-  }
+/* ---------- Floating Controls (Theme + Language) ---------- */
+.floating-controls {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--flyme-radius-pill);
+  background: var(--flyme-surface-bar);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border: 0.5px solid var(--glass-border);
+  box-shadow: var(--flyme-shadow-float);
+  animation: flymePageIn 0.36s var(--flyme-ease) backwards;
+  transition: opacity 0.24s var(--flyme-ease);
 }
 
+.floating-controls .flyme-chip-btn {
+  height: 32px;
+  padding: 0 11px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.floating-controls .flyme-chip-btn:hover {
+  background: var(--flyme-surface-hover);
+  box-shadow: none;
+}
+
+.floating-controls .segmented.lang {
+  width: 100px;
+  height: 32px;
+  background: var(--flyme-surface-inset);
+  box-shadow: none;
+}
+
+.floating-controls .segmented.lang .thumb {
+  background: var(--flyme-surface);
+  box-shadow: var(--flyme-shadow-card);
+}
+
+.floating-controls .segmented.lang button {
+  font-size: 12px;
+}
+
+/* ---------- Main Canvas ---------- */
 .chooser {
   position: relative;
   z-index: 1;
   width: 100%;
   max-width: 1120px;
-  min-height: 100vh;
-  min-height: 100dvh;
   margin: 0 auto;
-  padding: 30px clamp(20px, 4vw, 40px) 26px;
+  padding: 68px clamp(16px, 4vw, 36px) 36px;
   display: flex;
   flex-direction: column;
+  animation: flymeChooserIn 0.38s var(--flyme-ease) backwards;
+  transition: opacity 0.24s var(--flyme-ease), transform 0.24s var(--flyme-ease);
 }
 
-/* ---------- top bar ---------- */
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 16px;
+body.page-leaving .chooser {
+  animation: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
 }
 
-.segmented.lang {
-  width: 116px;
-  flex: none;
+body.page-leaving .floating-controls {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.segmented.lang button {
-  font-size: 12px;
-  padding: 6px 2px;
+@keyframes flymeChooserIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* ---------- hero ---------- */
+@media (min-width: 1580px) {
+  .chooser {
+    padding-top: 28px;
+  }
+}
+
+/* ---------- Alive Hero Depth Banner Card ---------- */
 .hero {
-  max-width: 780px;
-  margin: clamp(28px, 5vh, 56px) 0 0;
+  overflow: hidden;
+}
+
+.flyme-hero-banner {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(26px, 4vw, 38px) clamp(22px, 4vw, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px;
+  background:
+    linear-gradient(to top, rgba(24, 50, 86, 0.44) 0%, rgba(24, 50, 86, 0.1) 58%, transparent 100%),
+    radial-gradient(circle at 20% 24%, rgba(169, 224, 255, 0.92), transparent 52%),
+    radial-gradient(circle at 82% 20%, rgba(185, 198, 255, 0.85), transparent 48%),
+    radial-gradient(circle at 54% 86%, rgba(92, 162, 214, 0.84), transparent 58%),
+    linear-gradient(155deg, #CDE7F5 0%, #9EC2DA 52%, #7FA4C2 100%);
+}
+
+:root[data-theme="dark"] .flyme-hero-banner {
+  background:
+    radial-gradient(circle at 20% 24%, rgba(88, 179, 255, 0.42), transparent 52%),
+    radial-gradient(circle at 82% 20%, rgba(124, 138, 255, 0.44), transparent 48%),
+    radial-gradient(circle at 52% 88%, rgba(62, 114, 168, 0.65), transparent 60%),
+    linear-gradient(155deg, #1E2C3D 0%, #24364B 52%, #1B2434 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .flyme-hero-banner {
+    background:
+      radial-gradient(circle at 20% 24%, rgba(88, 179, 255, 0.42), transparent 52%),
+      radial-gradient(circle at 82% 20%, rgba(124, 138, 255, 0.44), transparent 48%),
+      radial-gradient(circle at 52% 88%, rgba(62, 114, 168, 0.65), transparent 60%),
+      linear-gradient(155deg, #1E2C3D 0%, #24364B 52%, #1B2434 100%);
+  }
+}
+
+.flyme-hero-banner::before,
+.flyme-hero-banner::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(22px);
+  pointer-events: none;
+}
+
+.flyme-hero-banner::before {
+  width: 280px;
+  height: 280px;
+  top: -110px;
+  right: -20px;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.flyme-hero-banner::after {
+  width: 300px;
+  height: 150px;
+  bottom: -70px;
+  left: -30px;
+  background: rgba(114, 184, 230, 0.4);
+}
+
+.flyme-hero-banner > * {
+  position: relative;
+  z-index: 1;
 }
 
 .hero h1 {
   margin: 0;
-  font: 700 clamp(38px, 5.4vw, 62px) / 1.02 var(--font-display);
-  letter-spacing: -0.035em;
+  font: 550 clamp(30px, 4.2vw, 44px) / 1.12 var(--flyme-font);
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+  text-shadow: 0 4px 20px rgba(20, 42, 76, 0.24);
 }
 
 .hero .lede {
-  margin: 20px 0 0;
-  max-width: 63ch;
-  font-size: clamp(15px, 1.4vw, 17.5px);
-  line-height: 1.6;
-  color: var(--label-2);
+  margin: 2px 0 0;
+  max-width: 64ch;
+  font-size: clamp(13.5px, 1.3vw, 15.5px);
+  line-height: 1.62;
+  color: rgba(255, 255, 255, 0.9);
 }
 
-/* ---------- airport cards ---------- */
+/* ---------- Section Label ---------- */
+.flyme-section-label {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--flyme-text-secondary);
+  margin: 22px 6px 10px;
+}
+
+/* ---------- Airport Cards Grid ---------- */
 .airports {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
-  margin-top: clamp(32px, 5vh, 58px);
+  gap: 16px;
 }
 
 .airport {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 10px;
-  border-radius: 26px;
-  border-color: color-mix(in srgb, var(--label) 9%, transparent);
+  padding: 12px;
   color: inherit;
   text-decoration: none;
   transition:
-    transform 0.38s cubic-bezier(0.32, 0.72, 0, 1),
-    box-shadow 0.38s cubic-bezier(0.32, 0.72, 0, 1),
-    border-color 0.38s;
-  animation: rise 0.55s cubic-bezier(0.32, 0.72, 0, 1) both;
-}
-
-.airport:nth-child(2) {
-  animation-delay: 0.07s;
-}
-
-.airport:nth-child(3) {
-  animation-delay: 0.14s;
-}
-
-.airport:nth-child(4) {
-  animation-delay: 0.21s;
-}
-
-.airport:nth-child(5) {
-  animation-delay: 0.28s;
-}
-
-.airport:nth-child(6) {
-  animation-delay: 0.35s;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
+    transform 0.28s var(--flyme-ease),
+    box-shadow 0.28s var(--flyme-ease),
+    background-color 0.22s var(--flyme-ease);
 }
 
 .airport:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--blue) 28%, var(--glass-border));
-  box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.17),
-    0 2px 8px rgba(0, 0, 0, 0.06);
+  transform: translateY(-3px);
+  background: var(--flyme-surface-hover);
+  box-shadow: var(--flyme-shadow-hover);
+}
+
+.airport:active {
+  transform: scale(0.992);
+  background: var(--flyme-surface-active);
 }
 
 .airport:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent);
-  outline-offset: 3px;
+  outline: 2px solid var(--flyme-primary);
+  outline-offset: 2px;
 }
 
-/* ---------- map thumbnail ---------- */
+/* ---------- Map Thumbnail ---------- */
 .map-thumb {
   position: relative;
   aspect-ratio: 16 / 10;
-  border-radius: 18px;
+  border-radius: 14px;
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--map-bg) 94%, var(--card));
+  background-color: var(--map-bg);
   background-image:
-    linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
+    linear-gradient(var(--map-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
   background-size: 24px 24px;
-  box-shadow: inset 0 0 0 0.5px var(--separator);
 }
 
 .map-thumb::after {
@@ -159,12 +262,12 @@ body.chooser {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 700 10px var(--font-display);
-  color: var(--red);
-  background: var(--glass);
-  border: 0.5px solid var(--glass-border);
+  font: 700 10px var(--flyme-font);
+  color: var(--flyme-red);
+  background: var(--flyme-surface-bar);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
+  box-shadow: var(--flyme-shadow-card);
   z-index: 2;
 }
 
@@ -174,17 +277,17 @@ body.chooser {
   width: 100%;
   height: 100%;
   display: block;
-  transition: transform 0.6s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.55s var(--flyme-ease);
 }
 
 .airport:hover .map-thumb svg {
-  transform: scale(1.035);
+  transform: scale(1.03);
 }
 
-/* geometry colours come from the same map variables the guides use */
+/* Preview diagram geometry uses the shared Flyme map palette */
 .pv-apron path {
   fill: var(--apron);
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
 .pv-terminal path {
@@ -215,7 +318,6 @@ body.chooser {
   opacity: 0.9;
 }
 
-/* the highlighted standard route, as on the guide's map */
 .pv-route-casing path,
 .pv-route path {
   fill: none;
@@ -234,63 +336,62 @@ body.chooser {
 }
 
 .pv-pin-start circle {
-  fill: #fff;
+  fill: #FFFFFF;
   stroke: var(--route);
   stroke-width: 18;
 }
 
 .pv-pin-end circle {
-  fill: var(--red);
-  stroke: #fff;
+  fill: var(--flyme-red);
+  stroke: #FFFFFF;
   stroke-width: 14;
 }
 
-/* ---------- card body ---------- */
+/* ---------- Card Body ---------- */
 .airport-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 10px 8px;
+  gap: 11px;
+  padding: 14px 8px 6px;
 }
 
 .airport-head {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 12px;
 }
 
 .airport .app-icon {
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   padding: 5px;
-  border-radius: 11px;
-  background: #fff;
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.12),
-    inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
 }
 
 .airport .code {
   margin: 0;
-  font: 700 10.5px var(--font);
-  letter-spacing: 0.1em;
+  font: 550 11px var(--flyme-font);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--label-2);
+  color: var(--flyme-text-secondary);
 }
 
 .airport h2 {
   margin: 2px 0 0;
-  font: 700 24px/1.15 var(--font-display);
-  letter-spacing: -0.022em;
+  font: 550 21px / 1.2 var(--flyme-font);
+  letter-spacing: -0.02em;
+  color: var(--flyme-text);
 }
 
 .airport .desc {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--label-2);
+  line-height: 1.56;
+  color: var(--flyme-text-secondary);
 }
 
 .airport .tags {
@@ -298,23 +399,16 @@ body.chooser {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: auto;
-}
-
-.airport .tag {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--fill-2);
-  color: var(--label-2);
-  font: 600 11px var(--font);
+  padding-top: 2px;
 }
 
 .airport .open {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
   margin-top: 2px;
-  font: 700 13px var(--font-display);
-  color: var(--blue);
+  font: 550 13px var(--flyme-font);
+  color: var(--flyme-primary-text);
 }
 
 .airport .open svg {
@@ -322,32 +416,28 @@ body.chooser {
   height: 15px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.4;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 0.25s var(--flyme-ease);
 }
 
 .airport:hover .open svg {
   transform: translateX(3px);
 }
 
-/* ---------- footer ---------- */
+/* ---------- Footer Card ---------- */
 .chooser-footer {
-  margin-top: auto;
-  padding: clamp(38px, 6vh, 68px) 4px 4px;
+  margin-top: 24px;
+  padding: 16px 20px;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 24px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.55;
-  color: var(--label-3);
-}
-
-.chooser-footer::before {
-  display: none;
+  color: var(--flyme-text-secondary);
 }
 
 .chooser-footer p {
@@ -358,24 +448,25 @@ body.chooser {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  color: var(--label-2);
+  color: var(--flyme-text-secondary);
 }
 
 .chooser-footer a {
-  color: inherit;
+  color: var(--flyme-text);
   text-decoration: none;
+  font-weight: 500;
 }
 
 .chooser-footer a:hover {
-  color: var(--label);
+  color: var(--flyme-primary-text);
   text-decoration: underline;
 }
 
 .chooser-footer .sep {
-  color: var(--label-3);
+  color: var(--flyme-chevron);
 }
 
-/* ---------- responsive ---------- */
+/* ---------- Responsive ---------- */
 @media (max-width: 1020px) {
   .airports {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -385,37 +476,11 @@ body.chooser {
 @media (max-width: 700px) {
   .airports {
     grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .hero {
-    margin-top: 42px;
-  }
-
-  .hero h1 {
-    font-size: clamp(36px, 8vw, 46px);
+    gap: 14px;
   }
 
   .chooser {
-    padding: 22px 18px 24px;
-  }
-}
-
-@media (max-width: 480px) {
-  .chooser {
-    padding: 18px 14px 20px;
-  }
-
-  .hero .lede {
-    font-size: 14.5px;
-  }
-
-  .airport h2 {
-    font-size: 22px;
-  }
-
-  .airport-body {
-    padding: 14px 8px 6px;
+    padding: 66px 14px 28px;
   }
 
   .chooser-footer {
@@ -424,7 +489,27 @@ body.chooser {
   }
 }
 
-/* ---------- ambient snow ---------- */
+@media (max-width: 520px) {
+  .floating-controls {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  .floating-controls .flyme-chip-btn {
+    width: 32px;
+    padding: 0;
+  }
+
+  #theme-label {
+    display: none;
+  }
+
+  .airport h2 {
+    font-size: 19px;
+  }
+}
+
+/* ---------- Ambient Snow ---------- */
 .snow-canvas {
   position: fixed;
   inset: 0;

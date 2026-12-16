@@ -4,6 +4,9 @@ import type { I18nInstance, Lang } from "./i18n.ts";
 import { MapView, type Basemap, type MapPoint } from "./map.ts";
 import { bestIndex, exitKey, type BasePlanOption, type BasePlanRequest, type FlowDef } from "./plan.ts";
 import type { Step } from "./router.ts";
+import { renderSegmented } from "./segmented.ts";
+import { initTheme, type Theme } from "./theme.ts";
+import { bindFadeNav } from "./transition.ts";
 import {
   VATSIM_NEAR_AIRPORT_M,
   VatsimTracker,
@@ -74,6 +77,12 @@ const fmtDist = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${M
 const TAXI_MPS = 15 * 0.514; // 15 kt average
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const pulseAnim = (el: HTMLElement | null, cls: string) => {
+  if (!el) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+};
 
 export function initGuide<FlowId extends string, Group extends string, ExtraKey extends string>(
   cfg: GuideConfig<FlowId, Group, ExtraKey>,
@@ -115,6 +124,20 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   if (!runways().includes(state.runway)) state.runway = runways()[0];
   if (state.stand && !ap.stand(state.stand)) state.stand = null;
   setLang(state.lang);
+
+  // ---------------- theme ----------------
+  const themeBtn = document.getElementById("theme-toggle");
+  const syncThemeBtn = (mode: Theme) => {
+    if (!themeBtn) return;
+    themeBtn.textContent = mode === "dark" ? "☾" : "☀";
+    themeBtn.setAttribute("aria-pressed", String(mode === "dark"));
+  };
+  const theme = initTheme(syncThemeBtn);
+  themeBtn?.addEventListener("click", () => {
+    theme.toggleTheme();
+    pulseAnim(themeBtn, "is-animating");
+  });
+  bindFadeNav(".backlink");
 
   // ---------------- map ----------------
   const map = new MapView(
@@ -179,27 +202,12 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   }
 
   // ---------------- segmented controls ----------------
-  function moveThumb(host: HTMLElement, value: string) {
-    const thumb = host.querySelector<HTMLElement>(".thumb");
-    const btns = [...host.querySelectorAll<HTMLElement>("button")];
-    const i = btns.findIndex((b) => b.dataset.v === value);
-    if (!thumb || i < 0) return;
-    thumb.style.width = `calc((100% - 4px) / ${btns.length})`;
-    thumb.style.transform = `translateX(${i * 100}%)`;
-  }
-  function segmented(host: HTMLElement, items: { v: string; label: string; sub?: string }[], value: string, onPick: (v: string) => void) {
-    host.innerHTML =
-      '<span class="thumb"></span>' +
-      items.map((i) => `<button data-v="${esc(i.v)}" role="tab" aria-selected="${i.v === value}">${esc(i.label)}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</button>`).join("");
-    host.querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.onclick = () => onPick(b.dataset.v!)));
-    moveThumb(host, value);
-  }
   function runwayName(id: string) {
     const k = cfg.runwayNames[ap.runway(id).id];
     return k ? t(k) : "";
   }
   function renderControls() {
-    segmented($("lang"), [{ v: "en", label: "EN" }, { v: "ja", label: "日本語" }], state.lang, (v) => {
+    renderSegmented($("lang"), [{ v: "en", label: "EN" }, { v: "ja", label: "日本語" }], state.lang, (v) => {
       state.lang = v as Lang;
       setLang(state.lang);
       try { localStorage.setItem("jpn-taxi-guide-lang", state.lang); } catch { /* ignore */ }
@@ -208,13 +216,13 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       renderVatsim();
       update(false);
     });
-    segmented($("mode"), [{ v: "arr", label: t("arrival") }, { v: "dep", label: t("departure") }], state.mode, (v) => {
+    renderSegmented($("mode"), [{ v: "arr", label: t("arrival") }, { v: "dep", label: t("departure") }], state.mode, (v) => {
       state.mode = v as "arr" | "dep";
       if (!runways().includes(state.runway)) state.runway = runways()[0];
       state.point = null;
       update(true);
     });
-    segmented($("flow"), cfg.flows.map((f) => {
+    renderSegmented($("flow"), cfg.flows.map((f) => {
       const [label, sub] = cfg.flowShort(f.id, state.lang, state.mode);
       return { v: f.id, label, sub };
     }), state.flow, (v) => {
@@ -225,7 +233,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     });
     const f = flow();
     $("flow-hint").textContent = t("flowHint", { name: tx(f.name), arr: f.arr.join(" / "), dep: f.dep.join(" / ") });
-    segmented($("runway"), runways().map((r) => ({ v: r, label: r, sub: `${ap.runway(r).id} · ${runwayName(r)}` })), state.runway, (v) => {
+    renderSegmented($("runway"), runways().map((r) => ({ v: r, label: r, sub: `${ap.runway(r).id} · ${runwayName(r)}` })), state.runway, (v) => {
       state.runway = v;
       state.point = null;
       update(true);
@@ -233,6 +241,9 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   }
 
   // ---------------- stands ----------------
+  let popStand = false;
+  let popPoint = false;
+  let popOption = false;
   const searchEl = $<HTMLInputElement>("stand-search");
   searchEl.addEventListener("input", () => renderStands());
   function renderStands() {
@@ -245,9 +256,10 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     const html = (Object.entries(groups) as [Group, string[]][])
       .filter(([, l]) => l.length)
       .map(([g, l]) => `<div class="stand-group"><h3><span>${esc(t(cfg.groupKeys[g]))}</span><span>${l.length}</span></h3><div class="stand-grid">${
-        l.map((r) => `<button class="stand${r === state.stand ? " selected" : ""}" data-ref="${esc(r)}">${esc(r)}</button>`).join("")
+        l.map((r) => `<button class="stand${r === state.stand ? ` selected${popStand ? " just-picked" : ""}` : ""}" data-ref="${esc(r)}">${esc(r)}</button>`).join("")
       }</div></div>`)
       .join("");
+    popStand = false;
     const box = $("stands");
     box.innerHTML = html || `<div class="empty">${esc(t("noMatch", { q: searchEl.value }))}</div>`;
     box.querySelectorAll<HTMLButtonElement>(".stand").forEach((b) => (b.onclick = () => pickStand(b.dataset.ref!)));
@@ -255,6 +267,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   function pickStand(ref: string) {
     state.stand = ref;
     state.option = null;
+    popStand = true;
     update(true);
     // scroll only the stand list container so mobile panels keep their header visible
     const box = $("stands");
@@ -301,14 +314,15 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     const usedLabel = used && state.mode === "arr" ? `${used.slice(0, -1)} ${t(used.endsWith("L") ? "left" : "right")}` : used;
     const recSides = new Set(opts.map((o) => o.template.side).filter(Boolean));
     const chips = [
-      `<button class="chip${state.point === null ? " selected" : ""}" data-k="">${t(state.mode === "arr" ? "auto" : "standard")}${usedLabel && state.point === null ? `<span class="sub">${esc(usedLabel)}</span>` : ""}</button>`,
+      `<button class="chip${state.point === null ? ` selected${popPoint ? " just-picked" : ""}` : ""}" data-k="">${t(state.mode === "arr" ? "auto" : "standard")}${usedLabel && state.point === null ? `<span class="sub">${esc(usedLabel)}</span>` : ""}</button>`,
       ...pts.map((p) => {
         const rec = state.mode === "arr" && p.side && recSides.has(p.side) && p.s >= minExitS;
         const arrow = p.side ? (p.side === "L" ? ARROW_L : ARROW_R) : "";
         const title = `${p.side ? t(p.side === "L" ? "leftExit" : "rightExit") : t("enterRunway")} · ${t("gridRef", { g: map.gridRef(p.anchor) })}`;
-        return `<button class="chip${state.point === p.key ? " selected" : ""}${rec ? " rec" : ""}" data-k="${esc(p.key)}" title="${esc(title)}">${arrow}${esc(p.label)}<span class="sub">${esc(p.sub)}</span></button>`;
+        return `<button class="chip${state.point === p.key ? ` selected${popPoint ? " just-picked" : ""}` : ""}${rec ? " rec" : ""}" data-k="${esc(p.key)}" title="${esc(title)}">${arrow}${esc(p.label)}<span class="sub">${esc(p.sub)}</span></button>`;
       }),
     ];
+    popPoint = false;
     const box = $("points");
     box.innerHTML = chips.join("");
     box.querySelectorAll<HTMLButtonElement>(".chip").forEach((b) => (b.onclick = () => pickPoint(b.dataset.k || null)));
@@ -318,6 +332,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   function pickPoint(k: string | null) {
     state.point = state.point === k ? null : k;
     state.option = null;
+    popPoint = true;
     update(true);
   }
   map.onPoint = (k) => pickPoint(k);
@@ -335,14 +350,16 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     return s;
   };
 
-  function renderResult(opts: BasePlanOption[], selIdx: number) {
+  function renderResult(opts: BasePlanOption[], selIdx: number, animateCard: boolean) {
     const box = $("result");
     if (!state.stand) {
+      popOption = false;
       box.innerHTML = `<div class="card placeholder"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>${esc(t("pickStand", { dir: t(state.mode === "arr" ? "dirArr" : "dirDep") }))}</div>`;
       return;
     }
     if (!opts.length) {
-      box.innerHTML = `<div class="card placeholder">${esc(t("noRoute", { s: state.stand, p: t(state.mode === "arr" ? "noRouteArr" : "noRouteDep") }))}</div>`;
+      popOption = false;
+      box.innerHTML = `<div class="card placeholder${animateCard ? " card-enter" : ""}">${esc(t("noRoute", { s: state.stand, p: t(state.mode === "arr" ? "noRouteArr" : "noRouteDep") }))}</div>`;
       return;
     }
     const o = opts[selIdx];
@@ -356,8 +373,9 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       return refs.length ? esc(refs.join("·")) : esc(t("direct"));
     };
     const optionChips = opts.length > 1
-      ? `<div class="options">${opts.map((p, i) => `<button class="chip${i === selIdx ? " selected" : ""}" data-i="${i}">${chipLabel(p)}<span class="sub">${fmtDist(p.length)}${i === best ? ` · ${esc(t("shortest"))}` : ""}</span></button>`).join("")}</div>`
+      ? `<div class="options">${opts.map((p, i) => `<button class="chip${i === selIdx ? ` selected${popOption ? " just-picked" : ""}` : ""}" data-i="${i}">${chipLabel(p)}<span class="sub">${fmtDist(p.length)}${i === best ? ` · ${esc(t("shortest"))}` : ""}</span></button>`).join("")}</div>`
       : "";
+    popOption = false;
 
     const signs = o.summary.split(" → ")
       .map((p) => p.startsWith("Spot") ? sign(p, "spot") : p.startsWith("RWY") ? sign(p.replace("RWY ", ""), "rw") : sign(p))
@@ -414,7 +432,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       rows.push(stepRow(icon("hold"), th("holdAt", { x: sign(o.entry.ref) }), esc(t("holdSub", { rwy: state.runway, avail })), "", "end", ap.xy[o.entry.node]));
     }
 
-    box.innerHTML = `<div class="card">
+    box.innerHTML = `<div class="card${animateCard ? " card-enter" : ""}">
       ${optionChips}
       <div class="result-head">
         <div class="big">${(o.length / 1000).toFixed(1)}<small>km</small></div>
@@ -427,6 +445,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     box.querySelectorAll<HTMLButtonElement>(".options .chip").forEach((b) => (b.onclick = () => pickOption(+b.dataset.i!)));
     box.querySelectorAll<HTMLLIElement>(".steps li[data-at]").forEach((li) => {
       li.onclick = () => {
+        pulseAnim(li, "is-focused");
         const [x, y] = li.dataset.at!.split(",").map(Number);
         map.fitPoints([[x, y]], true, 420);
       };
@@ -434,6 +453,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   }
   function pickOption(i: number) {
     state.option = i;
+    popOption = true;
     update(true);
   }
   map.onAlt = pickOption;
@@ -459,12 +479,13 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       : [];
     if (state.option === null || state.option >= opts.length) state.option = opts.length ? bestIndex(opts) : null;
     const sel = state.option !== null ? opts[state.option] : undefined;
-    renderPoints(opts, sel);
-    renderResult(opts, state.option ?? 0);
-
     const key = `${state.mode}|${state.runway}|${state.stand}|${state.point}|${state.option}|${state.lvp}`;
-    if (key !== lastRouteKey) map.setRoute(opts, state.option ?? 0);
-    if (fitView && key !== lastRouteKey) {
+    const routeChanged = key !== lastRouteKey;
+    renderPoints(opts, sel);
+    renderResult(opts, state.option ?? 0, routeChanged && lastRouteKey !== "");
+
+    if (routeChanged) map.setRoute(opts, state.option ?? 0);
+    if (fitView && routeChanged) {
       layoutPad();
       if (sel) map.fitPoints(sel.line);
       else {
@@ -731,14 +752,18 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   });
 
   // ---------------- map buttons ----------------
-  $("zoom-in").onclick = () => map.zoomBy(1.6, undefined, undefined, true);
-  $("zoom-out").onclick = () => map.zoomBy(1 / 1.6, undefined, undefined, true);
-  $("fit").onclick = () => map.fitAll();
+  const zoomInBtn = $("zoom-in");
+  const zoomOutBtn = $("zoom-out");
+  const fitBtn = $("fit");
+  zoomInBtn.onclick = () => { pulseAnim(zoomInBtn, "is-animating"); map.zoomBy(1.6, undefined, undefined, true); };
+  zoomOutBtn.onclick = () => { pulseAnim(zoomOutBtn, "is-animating"); map.zoomBy(1 / 1.6, undefined, undefined, true); };
+  fitBtn.onclick = () => { pulseAnim(fitBtn, "is-animating"); map.fitAll(); };
   const gridBtn = $("grid-toggle");
   gridBtn.setAttribute("aria-pressed", String(state.grid));
   gridBtn.onclick = () => {
     state.grid = !state.grid;
     gridBtn.setAttribute("aria-pressed", String(state.grid));
+    pulseAnim(gridBtn, "is-animating");
     map.setGridVisible(state.grid);
     save();
   };
