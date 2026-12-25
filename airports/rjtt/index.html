@@ -58,6 +58,31 @@
         <button role="menuitemradio" data-base="photo"><span class="swatch photo"></span><span data-i18n="basePhoto"></span></button>
         <button role="menuitemradio" data-base="none"><span class="swatch none"></span><span data-i18n="baseNone"></span></button>
       </div>
+      <section id="ntrack-card" class="ntrack-card glass" aria-labelledby="ntrack-heading">
+        <div class="ntrack-head">
+          <span class="ntrack-dot loading" id="ntrack-dot" aria-hidden="true"></span>
+          <span class="ntrack-title" id="ntrack-heading" data-i18n="ntrackTitle"></span>
+          <div class="ntrack-actions">
+            <button type="button" class="ntrack-icon-btn" id="ntrack-refresh" data-i18n-title="ntrackRefresh">↻</button>
+            <button type="button" class="ntrack-icon-btn" id="ntrack-toggle" aria-expanded="true" data-i18n-title="ntrackCollapse">▾</button>
+          </div>
+        </div>
+        <div class="ntrack-body" id="ntrack-body">
+          <div class="ntrack-status-row">
+            <strong class="ntrack-label" id="ntrack-label"></strong>
+            <button type="button" class="ntrack-sync-btn" id="ntrack-sync" hidden></button>
+            <span class="ntrack-synced-badge" id="ntrack-synced" hidden></span>
+          </div>
+          <a class="ntrack-img-link" id="ntrack-img-link" href="https://www.ntrack.mlit.go.jp/NtrackTop/show" target="_blank" rel="noopener" hidden>
+            <img id="ntrack-img" alt="" loading="lazy" />
+          </a>
+          <div class="ntrack-runways tabular-nums" id="ntrack-runways" hidden></div>
+          <div class="ntrack-meta">
+            <span class="ntrack-time tabular-nums" id="ntrack-time"></span>
+            <a class="ntrack-source" href="https://www.ntrack.mlit.go.jp/NtrackTop/show" target="_blank" rel="noopener" data-i18n="ntrackSource"></a>
+          </div>
+        </div>
+      </section>
       <div id="disclaimer"><span data-i18n="simDisclaimer"></span></div>
       <div id="attribution">
         <div class="row"><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener" data-i18n="gsiCredit"></a><span class="sep"> · </span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
@@ -89,7 +114,10 @@
         <div class="segmented" id="mode" role="tablist"></div>
 
         <section>
-          <h2 data-i18n="flow"></h2>
+          <div class="section-head">
+            <h2 data-i18n="flow"></h2>
+            <button type="button" class="ntrack-flow-badge" id="ntrack-flow-badge" hidden></button>
+          </div>
           <div class="segmented small" id="flow"></div>
           <p class="hint" id="flow-hint"></p>
         </section>
