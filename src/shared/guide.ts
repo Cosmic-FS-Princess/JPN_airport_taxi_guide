@@ -84,9 +84,21 @@ const pulseAnim = (el: HTMLElement | null, cls: string) => {
   el.classList.add(cls);
 };
 
+export interface GuideHandle<FlowId extends string> {
+  getFlow: () => FlowId;
+  getMode: () => "arr" | "dep";
+  getLang: () => Lang;
+  syncFlow: (
+    flow: FlowId,
+    activeRunways?: { arr?: readonly string[]; dep?: readonly string[] },
+    fitView?: boolean,
+  ) => void;
+  onStateChange: (listener: (ev: { userFlowChange: boolean }) => void) => void;
+}
+
 export function initGuide<FlowId extends string, Group extends string, ExtraKey extends string>(
   cfg: GuideConfig<FlowId, Group, ExtraKey>,
-) {
+): GuideHandle<FlowId> {
   const { airport: ap, i18n } = cfg;
   const { t, tx, getLang, setLang } = i18n;
   type AnyKey = Parameters<typeof t>[0];
@@ -229,6 +241,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       state.flow = v as FlowId;
       if (!runways().includes(state.runway)) state.runway = runways()[0];
       state.point = null;
+      pendingUserFlowChange = true;
       update(true);
     });
     const f = flow();
@@ -460,7 +473,11 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
 
   // ---------------- update ----------------
   let lastRouteKey = "";
+  let pendingUserFlowChange = false;
+  const stateListeners: Array<(ev: { userFlowChange: boolean }) => void> = [];
   function update(fitView: boolean) {
+    const userFlowChange = pendingUserFlowChange;
+    pendingUserFlowChange = false;
     if (cfg.lvp && state.lvp) state.runway = cfg.lvp.runway;
     save();
     renderControls();
@@ -494,6 +511,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       }
     }
     lastRouteKey = key;
+    for (const listener of stateListeners) listener({ userFlowChange });
   }
 
   // ---------------- LVP switch (when present) ----------------
@@ -784,4 +802,30 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   } catch { /* storage unavailable */ }
   renderVatsim();
   if (state.stand) requestAnimationFrame(() => { lastRouteKey = ""; update(true); });
+
+  return {
+    getFlow: () => state.flow,
+    getMode: () => state.mode,
+    getLang: () => state.lang,
+    syncFlow: (nextFlow, activeRunways, fitView = false) => {
+      if (!cfg.flows.some((f) => f.id === nextFlow)) return;
+      const prevRunway = state.runway;
+      state.flow = nextFlow;
+      const pool = runways();
+      const preferred = activeRunways?.[state.mode]?.filter((r) => pool.includes(r)) ?? [];
+      if (preferred.length && !preferred.includes(state.runway)) {
+        state.runway = preferred[0];
+      } else if (!pool.includes(state.runway)) {
+        state.runway = pool[0];
+      }
+      if (state.runway !== prevRunway) {
+        state.point = null;
+        state.option = null;
+      }
+      update(fitView);
+    },
+    onStateChange: (listener) => {
+      stateListeners.push(listener);
+    },
+  };
 }

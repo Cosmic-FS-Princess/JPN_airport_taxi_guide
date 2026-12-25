@@ -4,6 +4,7 @@ import { Airport, type Group, type RawData } from "./airport.ts";
 import i18n, { type ExtraKey } from "./i18n.ts";
 import { MIN_EXIT_S, plan } from "./plan.ts";
 import { FLOWS, type FlowId } from "./procedures.ts";
+import { mountNtrackWidget } from "./ntrack.ts";
 import { initGuide } from "../../../src/shared/guide.ts";
 import type { Lang } from "../../../src/shared/i18n.ts";
 
@@ -13,7 +14,7 @@ const FLOW_SHORT: Record<FlowId, Record<Lang, [string, string]>> = {
   SC: { en: ["South · City", "16L/16R in"], ja: ["南風 都心", "16L/16R 着"] },
 };
 
-initGuide<FlowId, Group, ExtraKey>({
+const guide = initGuide<FlowId, Group, ExtraKey>({
   airport: new Airport(raw as unknown as RawData),
   storeKey: "rjtt-taxi-guide",
   defaultFlow: "N",
@@ -27,3 +28,5 @@ initGuide<FlowId, Group, ExtraKey>({
   plan,
   minExitS: MIN_EXIT_S,
 });
+
+mountNtrackWidget(guide, i18n);
