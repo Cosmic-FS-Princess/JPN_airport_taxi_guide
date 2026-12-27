@@ -442,6 +442,23 @@ body.page-leaving #app {
 .stand-g:hover .stand-dot { fill: var(--flyme-primary); }
 .stand-lbl { font: 600 9.5px var(--flyme-font); fill: var(--stand-label); text-anchor: middle; pointer-events: none; }
 .stand-g.selected .stand-dot { fill: var(--flyme-red); }
+.stand-g.restricted { opacity: 0.2; pointer-events: none; }
+.rwy.restricted { opacity: 0.32; }
+
+/* RJAA AD 2.20 movement-area limitation highlights & Hot Spot badges */
+.zone-limit {
+  fill: none; stroke: #F5B800; stroke-width: 24; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55;
+}
+.zone-t9 {
+  fill: none; stroke: #1E88E5; stroke-width: 18; stroke-linecap: round; stroke-linejoin: round; opacity: 0.72;
+}
+.hotspot-mark { cursor: help; }
+.hotspot-mark rect { fill: #FFFFFF; stroke: var(--flyme-red); stroke-width: 1.8px; }
+.hotspot-mark text { font: 800 9.5px var(--flyme-font); fill: var(--flyme-red); text-anchor: middle; dominant-baseline: central; }
+:root[data-theme="dark"] .hotspot-mark rect { fill: #2D1B1B; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hotspot-mark rect { fill: #2D1B1B; }
+}
 
 .route-casing { fill: none; stroke: var(--route-casing); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .route-line { fill: none; stroke: var(--route); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

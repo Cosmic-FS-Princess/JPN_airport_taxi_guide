@@ -215,7 +215,7 @@ The AIP's designated speedy turn-offs are used for the "Auto" exit:
 | 16R | A6 (1 800 m), A7 (2 250 m) |
 | 34L | A5 (1 800 m), A4 (2 250 m) |
 | 16L | B6 (1 860 m), B7 (2 100 m) |
-| 34R | B4 (1 740 m), B2 (2 030 m) |
+| 34R | B4 (1 740 m), B2 (2 020 m) |
 
 Full-length entries are A1 (16R), A10 (34L), B1 (16L) and B8 (34R; B9 via L/GP-HOLD). Intersection departures remain
 available from the entry chips (e.g. A2 on 16R).
@@ -262,6 +262,7 @@ Technique, map, router and UI after the
 [lpxlpx7](https://github.com/lpxlpx7) and [xiaotian7196](https://github.com/xiaotian7196).
 Narita dataset, taxi logic and this edition by [lpxlpx7](https://github.com/lpxlpx7) and [xiaotian7196](https://github.com/xiaotian7196).
 
-Taxi logic follows AIP Japan RJAA AD 2.20 (Taxiing Charts, pages 39–48 of the PDF: 16R/34L/16L/34R
-arrivals and departures plus the CAT II/III routes) and AD 2.22 (V) (Standard Taxiing Routes),
-effective 3 September 2026. ATC instructions always take precedence.
+Taxi logic follows AIP Japan RJAA AD 2.20 (Movement Area Charts for A380/B747-8, Ramp Control areas,
+Taxiing Charts for 16R/34L/16L/34R and CAT II/III, Taxiing Limitations, and Hot Spots HS1–HS4) and
+AD 2.22 (Standard Taxiing Routes, LVP/LVTO, intersection departures, speedy turn-offs, and SPID),
+effective 29 October 2026. ATC instructions always take precedence.

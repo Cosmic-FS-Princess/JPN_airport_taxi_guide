@@ -40,6 +40,10 @@ const tile2lat = (y: number, z: number) => (Math.atan(Math.sinh(Math.PI * (1 - (
 export interface Bounds { x0: number; y0: number; x1: number; y1: number }
 export interface MapPoint { key: string; label: string; at: XY; anchor: XY }
 export interface MapAircraft { at: XY; heading: number; callsign: string; title: string; stale?: boolean; track?: XY[] }
+export interface MapOverlays {
+  highlights?: { pts: XY[]; cls: string; title?: string }[];
+  hotSpots?: { id: string; at: XY; title: string }[];
+}
 
 export interface MapLabels {
   altText: (summary: string) => string;
@@ -57,9 +61,11 @@ export class MapView {
   private basemap: Basemap = "none";
   private tileTimer = 0;
   private gridG: SVGGElement;
+  private zonesG: SVGGElement;
   private overlay: SVGGElement;
   private pointsG: SVGGElement;
   private standsG: SVGGElement;
+  private hotSpotsG: SVGGElement;
   private aircraftG: SVGGElement;
   private rulers: HTMLElement;
   private tooltip: HTMLElement;
@@ -95,10 +101,12 @@ export class MapView {
     this.detailTiles = el("g", {}, this.tilesG);
     this.gridG = el("g", { class: "grid" }, this.world);
     const base = el("g", {}, this.world);
+    this.zonesG = el("g", { class: "zones-layer" }, this.world);
     const signs = el("g", { class: "lbl-wrap" }, this.world);
     this.overlay = el("g", {}, this.world);
     this.standsG = el("g", {}, this.world);
     this.pointsG = el("g", {}, this.world);
+    this.hotSpotsG = el("g", { class: "hotspots-layer" }, this.world);
     this.aircraftG = el("g", {}, this.world);
     this.drawGrid();
     this.drawBase(base);
@@ -225,7 +233,11 @@ export class MapView {
       el("text", { y: 13, class: "stand-lbl" }, inner).textContent = s.ref;
       const grp = this.labels.standGroupLabel ? this.labels.standGroupLabel(s.group) : s.group;
       el("title", {}, g).textContent = `Spot ${s.ref} · ${grp}`;
-      g.addEventListener("click", (e) => { e.stopPropagation(); this.onStand(s.ref); });
+      g.addEventListener("click", (e) => {
+        if (g.classList.contains("restricted")) return;
+        e.stopPropagation();
+        this.onStand(s.ref);
+      });
     }
   }
 
@@ -256,6 +268,39 @@ export class MapView {
     this.standsG.querySelectorAll(".stand-g").forEach((g) => g.classList.toggle("selected", g.getAttribute("data-ref") === ref));
     const sel = ref && this.standsG.querySelector(`[data-ref="${CSS.escape(ref)}"]`);
     if (sel) this.standsG.appendChild(sel);
+  }
+
+  setAllowedStands(allowed: ReadonlySet<string> | null) {
+    this.standsG.querySelectorAll(".stand-g").forEach((g) => {
+      const ref = g.getAttribute("data-ref") ?? "";
+      g.classList.toggle("restricted", allowed !== null && !allowed.has(ref));
+    });
+  }
+
+  setAllowedRunways(allowed: readonly string[] | null) {
+    this.world.querySelectorAll<SVGLineElement>(".rwy[data-rwy]").forEach((line) => {
+      const ends = (line.getAttribute("data-rwy") ?? "").split("/");
+      line.classList.toggle("restricted", allowed !== null && !ends.some((e) => allowed.includes(e)));
+    });
+  }
+
+  setOverlays(overlays: MapOverlays | null) {
+    this.zonesG.replaceChildren();
+    this.hotSpotsG.replaceChildren();
+    if (!overlays) return;
+    for (const h of overlays.highlights ?? []) {
+      if (h.pts.length < 2) continue;
+      const p = el("path", { d: poly(h.pts), class: h.cls }, this.zonesG);
+      if (h.title) el("title", {}, p).textContent = h.title;
+    }
+    for (const hs of overlays.hotSpots ?? []) {
+      const g = el("g", { transform: `translate(${pt(hs.at)})`, class: "hotspot-mark" }, this.hotSpotsG);
+      const inner = el("g", { class: "scaled" }, g);
+      const w = 10 + hs.id.length * 6.5;
+      el("rect", { x: -w / 2, y: -8.5, width: w, height: 17, rx: 4 }, inner);
+      el("text", {}, inner).textContent = hs.id;
+      el("title", {}, g).textContent = hs.title;
+    }
   }
 
   setActiveRunway(end: RunwayEnd | null, mode: "arr" | "dep") {

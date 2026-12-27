@@ -219,13 +219,15 @@ export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): 
       ignoreVia ? [0, ref === 0 ? UNNAMED : 1, 0] : step(k, ref);
 
     const seed = (e: number) => {
+      const m = extraMult ? extraMult(req.start, ap.edgeTo[e], ap.edgeRef[e]) : 1;
+      if (!Number.isFinite(m)) return;
       const [k, mult, extra] = stepEdge(0, ap.edgeRef[e]);
       // leaving a stand: charge the turn out of the lead-in line as well, but only
       // once the first edge is long enough for its direction to mean anything
       const ang = req.startDir && ap.edgeLen[e] >= 20
         ? turnDeg([xy[req.start][0] - req.startDir[0], xy[req.start][1] - req.startDir[1]], xy[req.start], xy[ap.edgeTo[e]])
         : 0;
-      const c = ap.edgeLen[e] * mult + extra + nodePenalty(ap.edgeTo[e], req.start) + Math.max(0, ang - 45) * TURN_COST;
+      const c = ap.edgeLen[e] * mult * m + extra + nodePenalty(ap.edgeTo[e], req.start) + Math.max(0, ang - 45) * TURN_COST;
       const g = req.mustPass !== undefined && req.start === req.mustPass ? 1 : 0;
       const s = (e * useK + k) * G + g;
       if (c < cost[s]) { cost[s] = c; heap.push(c, s); }
@@ -264,6 +266,7 @@ export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): 
         const [k2, mult, extra] = stepEdge(k, ap.edgeRef[e2]);
         const g2 = passed || (req.mustPass !== undefined && to === req.mustPass && (req.mustPassRef === undefined || ap.edgeRef[e2] === req.mustPassRef)) ? 1 : 0;
         const m = extraMult ? extraMult(node, to, ap.edgeRef[e2]) : 1;
+        if (!Number.isFinite(m)) continue;
         const nc = c + ap.edgeLen[e2] * mult * m + extra + nodePenalty(to, node)
           + ang * TURN_ALL + Math.max(0, ang - 45) * TURN_COST + refChange(ap.edgeRef[e], ap.edgeRef[e2]);
         const s2 = (e2 * useK + k2) * G + g2;
