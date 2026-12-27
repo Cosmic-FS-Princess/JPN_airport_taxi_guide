@@ -17,6 +17,10 @@ export function thumbGeometry(index: number, count: number): { width: string; tr
   };
 }
 
+export function shouldAnimateThumb(isInitialMount: boolean, prevCount: number, nextCount: number): boolean {
+  return !isInitialMount && prevCount === nextCount;
+}
+
 export function canReuseButtons(prevValues: readonly string[], nextItems: readonly SegmentItem[]): boolean {
   if (prevValues.length !== nextItems.length) {
     return false;
@@ -94,15 +98,23 @@ export function renderSegmented(
     });
   }
 
+  const animate = shouldAnimateThumb(isInitialMount, prevValues.length, items.length);
+  if (!animate) {
+    thumb.style.transition = "none";
+  }
+
   const activeIndex = items.findIndex((item) => item.v === value);
   const geom = thumbGeometry(activeIndex, items.length);
   if (geom) {
+    thumb.style.opacity = "";
     thumb.style.width = geom.width;
     thumb.style.transform = geom.transform;
+  } else {
+    thumb.style.opacity = "0";
   }
 
-  if (isInitialMount) {
-    // Commit initial position with transition disabled before enabling slides.
+  if (!animate) {
+    // Commit initial or resized geometry before re-enabling slide transitions.
     void thumb.offsetWidth;
     thumb.style.transition = "";
   }
