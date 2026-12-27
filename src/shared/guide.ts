@@ -5,6 +5,7 @@ import { MapView, type Basemap, type MapPoint } from "./map.ts";
 import { bestIndex, exitKey, type BasePlanOption, type BasePlanRequest, type FlowDef } from "./plan.ts";
 import type { Step } from "./router.ts";
 import { renderSegmented } from "./segmented.ts";
+import { initMobileSheet, MOBILE_BREAKPOINT } from "./sheet.ts";
 import { initTheme, type Theme } from "./theme.ts";
 import { bindFadeNav } from "./transition.ts";
 import {
@@ -167,14 +168,20 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     },
   );
   const panel = $("panel");
-  const layoutPad = () => {
-    const mobile = innerWidth <= 720;
+  let mobileSheetHeight = () => panel.getBoundingClientRect().height;
+  const layoutPad = (mobileBottom?: number) => {
+    const mobile = innerWidth <= MOBILE_BREAKPOINT;
     map.pad = mobile
-      ? { left: 0, right: 64, top: 0, bottom: panel.getBoundingClientRect().height }
+      ? { left: 0, right: 54, top: 0, bottom: mobileBottom ?? mobileSheetHeight() }
       : { left: panel.getBoundingClientRect().right, right: 76, top: 0, bottom: 0 };
   };
+  const sheet = initMobileSheet(panel, {
+    onHeightChange: (visibleHeight) => layoutPad(visibleHeight),
+    grabberLabel: (snap) => t(snap === "peek" ? "sheetExpand" : "sheetCollapse"),
+  });
+  mobileSheetHeight = () => sheet.getVisibleHeight();
   layoutPad();
-  addEventListener("resize", layoutPad);
+  addEventListener("resize", () => layoutPad());
   map.setGridVisible(state.grid);
 
   // ---------------- background map (GSI tiles) ----------------
@@ -211,6 +218,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     });
     document.querySelectorAll<Element>("[data-i18n-aria]").forEach((e) =>
       e.setAttribute("aria-label", t((e as HTMLElement).dataset.i18nAria as AnyKey)));
+    sheet.refreshLabel();
   }
 
   // ---------------- segmented controls ----------------
@@ -459,6 +467,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     box.querySelectorAll<HTMLLIElement>(".steps li[data-at]").forEach((li) => {
       li.onclick = () => {
         pulseAnim(li, "is-focused");
+        if (sheet.isMobile() && sheet.getSnap() === "full") sheet.setSnap("mid");
         const [x, y] = li.dataset.at!.split(",").map(Number);
         map.fitPoints([[x, y]], true, 420);
       };
@@ -588,6 +597,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
 
   function centerOnAircraft() {
     if (!vatsimLocalPos) return;
+    if (sheet.isMobile() && sheet.getSnap() === "full") sheet.setSnap("mid");
     layoutPad();
     map.fitPoints([vatsimLocalPos], true, 650);
   }
