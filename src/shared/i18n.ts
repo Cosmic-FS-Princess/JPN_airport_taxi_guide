@@ -80,6 +80,8 @@ export const COMMON_STRINGS = {
   zoomIn: { en: "Zoom in", ja: "拡大" },
   zoomOut: { en: "Zoom out", ja: "縮小" },
   fitAll: { en: "Show whole airport", ja: "空港全体を表示" },
+  sheetExpand: { en: "Expand panel", ja: "パネルを展開" },
+  sheetCollapse: { en: "Collapse panel to show map", ja: "パネルを下げて地図を表示" },
   vatsim: { en: "VATSIM live position", ja: "VATSIM 現在位置" },
   vatsimPlaceholder: { en: "VATSIM CID, e.g. 1234567", ja: "VATSIM CID（例: 1234567）" },
   vatsimTrack: { en: "Track", ja: "追跡" },
