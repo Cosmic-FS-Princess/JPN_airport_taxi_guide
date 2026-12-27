@@ -143,6 +143,14 @@ for (const [ref, adXY] of stitchedChecks) {
   if (!s || d > 10) fail(`stitched stand ${ref} expected within 10 m of AD, got ${d.toFixed(1)} m`);
 }
 
+// Remote bay 963 only connects via short fillets; fallback must keep it routable.
+for (const mode of ["arr", "dep"] as const) {
+  const rwy = mode === "arr" ? "34L" : "34R";
+  if (!plan(ap, { mode, flow: "N", runway: rwy, stand: "963" }).length) {
+    fail(`stand 963 N ${mode} ${rwy}: no route`);
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exitCode = 1;

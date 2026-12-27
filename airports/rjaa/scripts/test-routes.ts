@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Airport } from "../src/airport.ts";
 import { plan } from "../src/plan.ts";
 import { FLOWS } from "../src/procedures.ts";
-import { graphLine, maxReversal } from "../../../src/shared/test-helpers.ts";
+import { angle, crossing, graphLine, maxReversal, revisit } from "../../../src/shared/test-helpers.ts";
 
 const ap = new Airport(JSON.parse(readFileSync(new URL("../src/data/rjaa.json", import.meta.url), "utf8")));
 const sample: Record<string, string> = { T1: "11", T2: "61", T3: "150", T2sat: "441", cargo: "710" };
@@ -144,6 +144,26 @@ for (const [ref, wantRef] of aipAdded) {
       if (!plan(ap, { mode: "dep", flow: f.id, runway: rwy, stand: ref }).length) {
         failures++; console.log(`AIP STAND ${ref} ${f.id} DEP ${rwy}: no route`);
       }
+    }
+  }
+}
+
+// 34L arrivals to T1 spots near W-7 must never make a sharp fillet U-turn or loop at W/W8.
+for (const ref of ["24", "25", "26", "27", "31", "33"]) {
+  const spot = ap.stand(ref)!;
+  for (const point of [undefined, "A5R"] as const) {
+    const o = plan(ap, { mode: "arr", flow: "N", runway: "34L", stand: ref, point })[0];
+    if (!o || !o.gateway) { failures++; console.log(`34L T1 ${ref} ${point ?? "auto"}: missing route/gateway`); continue; }
+    const pts = graphLine(o.line, "arr", spot);
+    let maxTurn = 0;
+    for (let i = 1; i + 1 < pts.length; i++) maxTurn = Math.max(maxTurn, angle(pts[i - 1], pts[i], pts[i + 1]));
+    if (maxTurn > 105 || revisit(pts) || crossing(pts)) {
+      failures++;
+      console.log(`34L T1 ${ref} ${point ?? "auto"}: sharp/loop (${maxTurn.toFixed(1)}°) ${o.summary}`);
+    }
+    if (!point && o.missed.length) {
+      failures++;
+      console.log(`34L T1 ${ref} auto: unexpected missed [${o.missed}] ${o.summary}`);
     }
   }
 }

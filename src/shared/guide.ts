@@ -85,6 +85,10 @@ const pulseAnim = (el: HTMLElement | null, cls: string) => {
   el.classList.add(cls);
 };
 
+export function resolveActiveRunway(current: string, available: readonly string[]): string {
+  return available.includes(current) ? current : (available[0] ?? current);
+}
+
 export interface GuideHandle<FlowId extends string> {
   getFlow: () => FlowId;
   getMode: () => "arr" | "dep";
@@ -134,7 +138,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   };
   const flow = () => cfg.flows.find((f) => f.id === state.flow) ?? cfg.flows[0];
   const runways = () => (cfg.lvp && state.lvp ? [cfg.lvp.runway] : state.mode === "arr" ? flow().arr : flow().dep);
-  if (!runways().includes(state.runway)) state.runway = runways()[0];
+  state.runway = resolveActiveRunway(state.runway, runways());
   if (state.stand && !ap.stand(state.stand)) state.stand = null;
   setLang(state.lang);
 
@@ -487,7 +491,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   function update(fitView: boolean) {
     const userFlowChange = pendingUserFlowChange;
     pendingUserFlowChange = false;
-    if (cfg.lvp && state.lvp) state.runway = cfg.lvp.runway;
+    state.runway = resolveActiveRunway(state.runway, runways());
     save();
     renderControls();
     renderStands();
@@ -529,7 +533,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     lvpToggle.checked = state.lvp;
     lvpToggle.onchange = () => {
       state.lvp = lvpToggle.checked;
-      if (state.lvp) state.runway = cfg.lvp!.runway;
+      state.runway = resolveActiveRunway(state.runway, runways());
       state.point = null;
       state.option = null;
       update(true);

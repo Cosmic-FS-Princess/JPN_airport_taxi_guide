@@ -124,7 +124,14 @@ function turnDeg(a: XY, b: XY, c: XY): number {
   return (Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / l))) * 180) / Math.PI;
 }
 
-/** first closed excursion of the node list, as a half-open index range [i, j) */
+const orient = (a: XY, b: XY, c: XY) =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+function segsCross(a: XY, b: XY, c: XY, d: XY): boolean {
+  return orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0;
+}
+
+/** first closed excursion or self-crossing of the node list, as a half-open index range [i, j) */
 function findLoop(ap: Airport, nodes: number[]): [number, number] | null {
   const p = nodes.map((n) => ap.xy[n]);
   const m = p.length;
@@ -133,10 +140,16 @@ function findLoop(ap: Airport, nodes: number[]): [number, number] | null {
   for (let j = 3; j < m; j++) {
     for (let i = 0; i < j - 1; i++) {
       if (cum[j] - cum[i] < LOOP_MIN_LEN) continue;
-      if (dist(p[i], p[j]) > LOOP_RADIUS) continue;
-      let d = Math.abs(((bearing(p[j - 1], p[j]) - bearing(p[i], p[i + 1])) * 180) / Math.PI) % 360;
-      if (d > 180) d = 360 - d;
-      if (d > LOOP_HEADING) return [i, j];
+      const dPos = dist(p[i], p[j]);
+      if (dPos <= LOOP_RADIUS) {
+        if (nodes[i] === nodes[j] || dPos < 8) return [i, j];
+        let d = Math.abs(((bearing(p[j - 1], p[j]) - bearing(p[i], p[i + 1])) * 180) / Math.PI) % 360;
+        if (d > 180) d = 360 - d;
+        if (d > LOOP_HEADING) return [i, j];
+      }
+      if (i > 0 && j + 1 < m && cum[j] - cum[i] >= 120 && segsCross(p[i - 1], p[i], p[j], p[j + 1])) {
+        return [i, j];
+      }
     }
   }
   return null;
@@ -160,10 +173,8 @@ function findHairpin(ap: Airport, nodes: number[]): [number, number] | null {
 
 export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): RouteResult | null {
   const n = req.via.length;
-  const K = n + 1;
   // the second state bit records whether the mandatory gateway has been passed
   const G = req.mustPass === undefined ? 1 : 2;
-  const KG = K * G;
   const E = ap.edgeTo.length;
   const viaIdx = req.via.map((r) => ap.refs.indexOf(r));
   const avoid = req.avoidRefs ? new Set(req.avoidRefs.map((r) => ap.refs.indexOf(r))) : null;
@@ -196,13 +207,19 @@ export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): 
   };
 
   /** Dijkstra with `banned` directed edges removed; returns the best edge list and its template level */
-  const search = (banned: Set<number>): { edges: number[]; k: number } | null => {
-    const cost = new Float64Array(E * KG).fill(Infinity);
-    const prev = new Int32Array(E * KG).fill(-1);
+  const search = (banned: Set<number>, ignoreVia = false, stubLen = 3): { edges: number[]; k: number } | null => {
+    const useN = ignoreVia ? 0 : n;
+    const useK = useN + 1;
+    const useKG = useK * G;
+    const cost = new Float64Array(E * useKG).fill(Infinity);
+    const prev = new Int32Array(E * useKG).fill(-1);
     const heap = new Heap();
 
+    const stepEdge = (k: number, ref: number): [number, number, number] =>
+      ignoreVia ? [0, ref === 0 ? UNNAMED : 1, 0] : step(k, ref);
+
     const seed = (e: number) => {
-      const [k, mult, extra] = step(0, ap.edgeRef[e]);
+      const [k, mult, extra] = stepEdge(0, ap.edgeRef[e]);
       // leaving a stand: charge the turn out of the lead-in line as well, but only
       // once the first edge is long enough for its direction to mean anything
       const ang = req.startDir && ap.edgeLen[e] >= 20
@@ -210,7 +227,7 @@ export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): 
         : 0;
       const c = ap.edgeLen[e] * mult + extra + nodePenalty(ap.edgeTo[e], req.start) + Math.max(0, ang - 45) * TURN_COST;
       const g = req.mustPass !== undefined && req.start === req.mustPass ? 1 : 0;
-      const s = (e * K + k) * G + g;
+      const s = (e * useK + k) * G + g;
       if (c < cost[s]) { cost[s] = c; heap.push(c, s); }
     };
     if (req.firstHop !== undefined) {
@@ -223,14 +240,14 @@ export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): 
     while (heap.pop()) {
       const c = heap.cost, s = heap.state;
       if (c > cost[s] || c >= bestCost) continue;
-      const e = (s / KG) | 0;
-      const rem = s % KG;
+      const e = (s / useKG) | 0;
+      const rem = s % useKG;
       const k = (rem / G) | 0;
       const g = rem % G;
       const from = ap.edgeFrom[e], node = ap.edgeTo[e];
       const passed = g === 1 || (req.mustPass !== undefined && node === req.mustPass);
       if (node === req.goal && (req.goalFrom === undefined || from === req.goalFrom) && (req.mustPass === undefined || passed)) {
-        const total = c + (n - k) * MISS + goalCost(e);
+        const total = c + (useN - k) * MISS + goalCost(e);
         if (total < bestCost) { bestCost = total; best = s; }
         continue;
       }
@@ -243,44 +260,69 @@ export function route(ap: Airport, req: RouteRequest, hooks: RouterHooks = {}): 
         if (to === from) continue;
         const ang = turnDeg(xy[from], xy[node], xy[to]);
         // a metre-long stub says nothing about the real direction of a turn
-        if (ang > MAX_TURN && ap.edgeLen[e] > 12 && ap.edgeLen[e2] > 12) continue;
-        const [k2, mult, extra] = step(k, ap.edgeRef[e2]);
+        if (ang > MAX_TURN && ap.edgeLen[e] > stubLen && ap.edgeLen[e2] > stubLen) continue;
+        const [k2, mult, extra] = stepEdge(k, ap.edgeRef[e2]);
         const g2 = passed || (req.mustPass !== undefined && to === req.mustPass && (req.mustPassRef === undefined || ap.edgeRef[e2] === req.mustPassRef)) ? 1 : 0;
         const m = extraMult ? extraMult(node, to, ap.edgeRef[e2]) : 1;
         const nc = c + ap.edgeLen[e2] * mult * m + extra + nodePenalty(to, node)
           + ang * TURN_ALL + Math.max(0, ang - 45) * TURN_COST + refChange(ap.edgeRef[e], ap.edgeRef[e2]);
-        const s2 = (e2 * K + k2) * G + g2;
+        const s2 = (e2 * useK + k2) * G + g2;
         if (nc < cost[s2]) { cost[s2] = nc; prev[s2] = s; heap.push(nc, s2); }
       }
     }
     if (best < 0) return null;
     const edges: number[] = [];
-    for (let s = best; s >= 0; s = prev[s]) edges.push((s / KG) | 0);
+    for (let s = best; s >= 0; s = prev[s]) edges.push((s / useKG) | 0);
     edges.reverse();
-    return { edges, k: ((best % KG) / G) | 0 };
+    return { edges, k: ((best % useKG) / G) | 0 };
   };
 
   const banned = new Set<number>();
-  let found = search(banned);
+  let stubLen = 3;
+  let found = search(banned, false, stubLen);
+  if (!found) {
+    // Fall back to a looser stub exemption when a stand's OSM lead-in is only reachable via a short fillet.
+    stubLen = 12;
+    found = search(banned, false, stubLen);
+  }
   if (!found) return null;
   let result = finish(found);
 
   for (let tries = 0; tries < LOOP_TRIES; tries++) {
     const bad = findLoop(ap, result.nodes) ?? findHairpin(ap, result.nodes);
     if (!bad) break;
-    for (let i = bad[0]; i < bad[1]; i++) banned.add(found.edges[i]);
-    const next = search(banned);
+    // Keep edges also traversed outside the loop so banning a shared stem doesn't sever the goal.
+    const outside = new Set<number>();
+    for (let i = 0; i < bad[0]; i++) outside.add(found.edges[i]);
+    for (let i = bad[1]; i < found.edges.length; i++) outside.add(found.edges[i]);
+    let added = 0;
+    for (let i = bad[0]; i < bad[1]; i++) {
+      const e = found.edges[i];
+      if (!outside.has(e) && !banned.has(e)) { banned.add(e); added++; }
+    }
+    if (!added) {
+      for (let i = bad[0]; i < bad[1]; i++) banned.add(found.edges[i]);
+    }
+    const next = search(banned, false, stubLen);
     if (!next) break; // the detour was unavoidable; keep it rather than losing the route
     found = next;
     result = finish(found);
   }
+  // If every attempt to honour `via` still produces a loop, drop `via` and report missed taxiways.
+  if (n > 0 && findLoop(ap, result.nodes)) {
+    const direct = search(new Set(), true, stubLen);
+    if (direct) {
+      const directRes = finish(direct, true);
+      if (!findLoop(ap, directRes.nodes)) return directRes;
+    }
+  }
   return result;
 
-  function finish(f: { edges: number[]; k: number }): RouteResult {
+  function finish(f: { edges: number[]; k: number }, ignoredVia = false): RouteResult {
     const nodes = [ap.edgeFrom[f.edges[0]], ...f.edges.map((e) => ap.edgeTo[e])];
     const refs = f.edges.map((e) => ap.refs[ap.edgeRef[e]]);
     const length = f.edges.reduce((a, e) => a + ap.edgeLen[e], 0);
-    if (hooks.reportAllUnusedVia) {
+    if (hooks.reportAllUnusedVia || ignoredVia) {
       const used = new Set(refs);
       return { nodes, refs, length, missed: req.via.filter((v) => !used.has(v)) };
     }
