@@ -53,6 +53,11 @@ export function lookupTemplates<FlowId extends string, Group extends string>(
   return list.length ? list : [{ via: [], note: FALLBACK_TEMPLATE_NOTE }];
 }
 
+export interface RouteNotice {
+  kind: "info" | "warn";
+  text: Text;
+}
+
 export interface BasePlanOption<T extends BaseTemplate = BaseTemplate> {
   template: T;
   exit?: Exit;
@@ -65,7 +70,9 @@ export interface BasePlanOption<T extends BaseTemplate = BaseTemplate> {
   crossings: string[];
   crossAt: { rw: string; at: XY }[];
   /** apron gateway the route passes (Narita) */
-  gateway?: { ref: string; at: XY };
+  gateway?: { ref: string; at: XY; sub?: Text };
+  /** extra route-specific operational notices (Hot Spots, aircraft limits, frequencies) */
+  notices?: RouteNotice[];
 }
 
 export const exitKey = (e: Exit) => e.ref + e.side;

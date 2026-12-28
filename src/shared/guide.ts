@@ -1,7 +1,7 @@
 // Shared full-screen taxi guide UI controller used by all six airport pages.
 import { toLocal, type Airport, type XY } from "./airport.ts";
 import type { I18nInstance, Lang } from "./i18n.ts";
-import { MapView, type Basemap, type MapPoint } from "./map.ts";
+import { MapView, type Basemap, type MapOverlays, type MapPoint } from "./map.ts";
 import { bestIndex, exitKey, type BasePlanOption, type BasePlanRequest, type FlowDef } from "./plan.ts";
 import type { Step } from "./router.ts";
 import { renderSegmented } from "./segmented.ts";
@@ -19,6 +19,19 @@ import {
 
 export type { FlowDef };
 
+export interface AircraftProfile<ExtraKey extends string = string> {
+  id: string;
+  label: ExtraKey;
+  sub?: ExtraKey;
+  hint: ExtraKey;
+  /** restrict available runways (undefined = all) */
+  runways?: readonly string[];
+  /** restrict available departure entries per runway (undefined = all) */
+  entries?: Record<string, readonly string[]>;
+  /** restrict available stands (undefined = all) */
+  stands?: ReadonlySet<string>;
+}
+
 export interface GuideConfig<FlowId extends string, Group extends string, ExtraKey extends string> {
   airport: Airport<Group>;
   storeKey: string;
@@ -30,13 +43,21 @@ export interface GuideConfig<FlowId extends string, Group extends string, ExtraK
   groups: Group[];
   groupKeys: Record<Group, ExtraKey>;
   i18n: I18nInstance<ExtraKey>;
-  plan: (ap: Airport<Group>, req: BasePlanRequest<FlowId> & { lvp?: boolean }) => BasePlanOption[];
+  plan: (ap: Airport<Group>, req: BasePlanRequest<FlowId> & { lvp?: boolean; aircraft?: string }) => BasePlanOption[];
   minExitS?: number;
   fullThreshold?: number;
   /** filter departure entry chips to the stand's side of the runway (ROAH) */
   depFilterSide?: boolean;
   /** low-visibility operations support (RJAA) */
   lvp?: { runway: string; exits: string[]; entries: string[] };
+  /** aircraft movement profiles (RJAA: standard / B747-8 / A388) */
+  aircraftProfiles?: readonly AircraftProfile<ExtraKey>[];
+  /** published speedy turn-off exit refs per runway (RJAA) */
+  recommendedExits?: Record<string, readonly string[]>;
+  /** published intersection departure remaining runway lengths in metres (RJAA) */
+  entryRemainingM?: Record<string, Record<string, number>>;
+  /** dynamic map overlays (Hot Spots, aircraft movement-area limitations) */
+  mapOverlays?: (ctx: { aircraft?: string; mode: "arr" | "dep"; runway: string; lvp: boolean; lang: Lang }) => MapOverlays;
   /** refresh stand map tooltips on language switch */
   standGroupInMapTitle?: boolean;
 }
@@ -52,6 +73,7 @@ interface State<FlowId extends string> {
   grid: boolean;
   base: Basemap;
   lvp: boolean;
+  aircraft: string;
 }
 
 const ICON: Record<Step["turn"] | "cross" | "gate" | "end" | "hold", string> = {
@@ -123,6 +145,7 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     grid: true,
     base: "pale",
     lvp: false,
+    aircraft: cfg.aircraftProfiles?.[0]?.id ?? "std",
   };
   try {
     Object.assign(state, JSON.parse(localStorage.getItem(cfg.storeKey) ?? "{}"), { option: null });
@@ -132,14 +155,25 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   if (state.lang !== "en" && state.lang !== "ja") state.lang = "en";
   if (!["pale", "photo", "none"].includes(state.base)) state.base = "pale";
   if (!cfg.lvp) state.lvp = false;
+  if (cfg.aircraftProfiles && !cfg.aircraftProfiles.some((p) => p.id === state.aircraft)) {
+    state.aircraft = cfg.aircraftProfiles[0]?.id ?? "std";
+  }
 
   const save = () => {
     try { localStorage.setItem(cfg.storeKey, JSON.stringify(state)); } catch { /* ignore */ }
   };
+  const activeAircraft = () => cfg.aircraftProfiles?.find((p) => p.id === state.aircraft) ?? cfg.aircraftProfiles?.[0];
   const flow = () => cfg.flows.find((f) => f.id === state.flow) ?? cfg.flows[0];
-  const runways = () => (cfg.lvp && state.lvp ? [cfg.lvp.runway] : state.mode === "arr" ? flow().arr : flow().dep);
+  const runways = () => {
+    const base = cfg.lvp && state.lvp ? [cfg.lvp.runway] : state.mode === "arr" ? flow().arr : flow().dep;
+    const acRwys = activeAircraft()?.runways;
+    if (!acRwys) return base;
+    const filtered = base.filter((r) => acRwys.includes(r));
+    return filtered.length ? filtered : base;
+  };
   state.runway = resolveActiveRunway(state.runway, runways());
-  if (state.stand && !ap.stand(state.stand)) state.stand = null;
+  const initStands = activeAircraft()?.stands;
+  if (state.stand && (!ap.stand(state.stand) || (initStands && !initStands.has(state.stand)))) state.stand = null;
   setLang(state.lang);
 
   // ---------------- theme ----------------
@@ -256,6 +290,26 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
       pendingUserFlowChange = true;
       update(true);
     });
+    const aircraftHost = document.getElementById("aircraft");
+    if (aircraftHost && cfg.aircraftProfiles) {
+      renderSegmented(
+        aircraftHost,
+        cfg.aircraftProfiles.map((p) => ({ v: p.id, label: t(p.label), sub: p.sub ? t(p.sub) : undefined })),
+        state.aircraft,
+        (v) => {
+          state.aircraft = v;
+          const nextAc = activeAircraft();
+          if (state.stand && nextAc?.stands && !nextAc.stands.has(state.stand)) state.stand = null;
+          state.runway = resolveActiveRunway(state.runway, runways());
+          state.point = null;
+          state.option = null;
+          update(true);
+        },
+      );
+      const hintEl = document.getElementById("aircraft-hint");
+      const ac = activeAircraft();
+      if (hintEl && ac) hintEl.textContent = t(ac.hint);
+    }
     const f = flow();
     $("flow-hint").textContent = t("flowHint", { name: tx(f.name), arr: f.arr.join(" / "), dep: f.dep.join(" / ") });
     renderSegmented($("runway"), runways().map((r) => ({ v: r, label: r, sub: `${ap.runway(r).id} · ${runwayName(r)}` })), state.runway, (v) => {
@@ -273,8 +327,10 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   searchEl.addEventListener("input", () => renderStands());
   function renderStands() {
     const q = searchEl.value.trim().toUpperCase();
+    const allowedStands = activeAircraft()?.stands;
     const groups = Object.fromEntries(cfg.groups.map((g) => [g, [] as string[]])) as Record<Group, string[]>;
     for (const s of ap.data.stands) {
+      if (allowedStands && !allowedStands.has(s.ref)) continue;
       if (q && !s.ref.toUpperCase().startsWith(q) && s.group.toUpperCase() !== q) continue;
       groups[s.group].push(s.ref);
     }
@@ -322,14 +378,20 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     const end = ap.end(state.runway);
     const all = ap.junctions(state.runway).filter((j) => j.s < (end.sMax - end.sMin) * 0.5);
     const near = cfg.depFilterSide && side ? all.filter((j) => j.side === side) : [];
+    const acEntries = activeAircraft()?.entries?.[state.runway];
+    const publishedRem = cfg.entryRemainingM?.[state.runway];
     return (near.length ? near : all)
       .filter((j, i, l) => l.findIndex((x) => x.ref === j.ref) === i)
       .filter((j) => !cfg.lvp || !state.lvp || cfg.lvp.entries.includes(j.ref))
-      .map((j) => ({
-        key: j.ref, label: j.ref, s: j.s,
-        sub: j.s < fullThreshold ? t("full") : t("remain", { d: `${((end.sMax - j.s) / 1000).toFixed(1)} km` }),
-        at: j.pin ?? ap.xy[j.node], anchor: ap.xy[j.node],
-      }));
+      .filter((j) => !acEntries || acEntries.includes(j.ref))
+      .map((j) => {
+        const remM = publishedRem?.[j.ref] ?? (end.sMax - j.s);
+        return {
+          key: j.ref, label: j.ref, s: j.s,
+          sub: j.s < fullThreshold ? t("full") : t("remain", { d: `${(remM / 1000).toFixed(1)} km` }),
+          at: j.pin ?? ap.xy[j.node], anchor: ap.xy[j.node],
+        };
+      });
   }
 
   function renderPoints(opts: BasePlanOption[], sel: BasePlanOption | undefined) {
@@ -338,10 +400,13 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     const used = sel ? (state.mode === "arr" ? sel.exit && exitKey(sel.exit) : sel.entry?.ref) : undefined;
     const usedLabel = used && state.mode === "arr" ? `${used.slice(0, -1)} ${t(used.endsWith("L") ? "left" : "right")}` : used;
     const recSides = new Set(opts.map((o) => o.template.side).filter(Boolean));
+    const recExits = cfg.recommendedExits?.[state.runway];
     const chips = [
       `<button class="chip${state.point === null ? ` selected${popPoint ? " just-picked" : ""}` : ""}" data-k="">${t(state.mode === "arr" ? "auto" : "standard")}${usedLabel && state.point === null ? `<span class="sub">${esc(usedLabel)}</span>` : ""}</button>`,
       ...pts.map((p) => {
-        const rec = state.mode === "arr" && p.side && recSides.has(p.side) && p.s >= minExitS;
+        const rec = state.mode === "arr" && (
+          recExits ? recExits.includes(p.label) : Boolean(p.side && recSides.has(p.side) && p.s >= minExitS)
+        );
         const arrow = p.side ? (p.side === "L" ? ARROW_L : ARROW_R) : "";
         const title = `${p.side ? t(p.side === "L" ? "leftExit" : "rightExit") : t("enterRunway")} · ${t("gridRef", { g: map.gridRef(p.anchor) })}`;
         return `<button class="chip${state.point === p.key ? ` selected${popPoint ? " just-picked" : ""}` : ""}${rec ? " rec" : ""}" data-k="${esc(p.key)}" title="${esc(title)}">${arrow}${esc(p.label)}<span class="sub">${esc(p.sub)}</span></button>`;
@@ -411,6 +476,9 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
     if (o.template.note) notices.push(`<div class="notice info">${INFO}<span>${esc(tx(o.template.note))}</span></div>`);
     if (o.crossings.length) notices.push(`<div class="notice warn">${WARN}<span>${esc(t("crossWarn", { r: o.crossings.join(listSep()) }))}</span></div>`);
     if (o.missed.length) notices.push(`<div class="notice warn">${WARN}<span>${esc(t("missedWarn", { t: o.missed.join(listSep()) }))}</span></div>`);
+    for (const n of o.notices ?? []) {
+      notices.push(`<div class="notice ${n.kind}">${n.kind === "warn" ? WARN : INFO}<span>${esc(tx(n.text))}</span></div>`);
+    }
 
     const rows: string[] = [];
     let gatewayAt = -1;
@@ -441,10 +509,11 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
         rows.push(stepRow(icon("cross"), esc(t("cross", { r: s.crossing })), esc(t("crossSub")), "", "cross", c?.at));
       }
       if (i === gatewayAt && o.gateway) {
+        const sub = o.gateway.sub ? tx(o.gateway.sub) : t("gatewaySub" as AnyKey);
         rows.push(stepRow(
           icon("gate"),
           th("gatewayTitle" as AnyKey, { g: sign(o.gateway.ref) }),
-          esc(t("gatewaySub" as AnyKey)), "", "gateway", o.gateway.at));
+          esc(sub), "", "gateway", o.gateway.at));
       }
     });
     if (state.mode === "arr") {
@@ -453,7 +522,9 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
         : `${t(cfg.groupKeys[stand.group])} · ${t("gridRef", { g: map.gridRef([stand.x, stand.y]) })}`;
       rows.push(stepRow(icon("end"), th("arrive", { s: spot }), esc(grp), "", "end", [stand.x, stand.y]));
     } else if (o.entry) {
-      const avail = o.entry.s < fullThreshold ? t("fullTo") : t("avail", { d: fmtDist(ap.end(state.runway).sMax - o.entry.s) });
+      const pubRem = cfg.entryRemainingM?.[state.runway]?.[o.entry.ref];
+      const remM = pubRem ?? (ap.end(state.runway).sMax - o.entry.s);
+      const avail = o.entry.s < fullThreshold ? t("fullTo") : t("avail", { d: fmtDist(remM) });
       rows.push(stepRow(icon("hold"), th("holdAt", { x: sign(o.entry.ref) }), esc(t("holdSub", { rwy: state.runway, avail })), "", "end", ap.xy[o.entry.node]));
     }
 
@@ -491,10 +562,23 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
   function update(fitView: boolean) {
     const userFlowChange = pendingUserFlowChange;
     pendingUserFlowChange = false;
+    const ac = activeAircraft();
+    if (state.stand && ac?.stands && !ac.stands.has(state.stand)) state.stand = null;
     state.runway = resolveActiveRunway(state.runway, runways());
     save();
     renderControls();
     renderStands();
+    map.setAllowedStands(ac?.stands ?? null);
+    map.setAllowedRunways(ac?.runways ?? null);
+    if (cfg.mapOverlays) {
+      map.setOverlays(cfg.mapOverlays({
+        aircraft: cfg.aircraftProfiles ? state.aircraft : undefined,
+        mode: state.mode,
+        runway: state.runway,
+        lvp: state.lvp,
+        lang: state.lang,
+      }));
+    }
     map.selectStand(state.stand);
     map.setActiveRunway(ap.end(state.runway), state.mode);
     const opts = state.stand
@@ -505,11 +589,12 @@ export function initGuide<FlowId extends string, Group extends string, ExtraKey 
           stand: state.stand,
           point: state.point ?? undefined,
           lvp: cfg.lvp ? state.lvp : undefined,
+          aircraft: cfg.aircraftProfiles ? state.aircraft : undefined,
         })
       : [];
     if (state.option === null || state.option >= opts.length) state.option = opts.length ? bestIndex(opts) : null;
     const sel = state.option !== null ? opts[state.option] : undefined;
-    const key = `${state.mode}|${state.runway}|${state.stand}|${state.point}|${state.option}|${state.lvp}`;
+    const key = `${state.mode}|${state.runway}|${state.stand}|${state.point}|${state.option}|${state.lvp}|${state.aircraft}`;
     const routeChanged = key !== lastRouteKey;
     renderPoints(opts, sel);
     renderResult(opts, state.option ?? 0, routeChanged && lastRouteKey !== "");

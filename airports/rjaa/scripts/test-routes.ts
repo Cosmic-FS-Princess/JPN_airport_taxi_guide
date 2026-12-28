@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { Airport } from "../src/airport.ts";
 import { plan } from "../src/plan.ts";
-import { FLOWS } from "../src/procedures.ts";
+import { A388_STANDS, B748_STANDS, FLOWS, rampFrequency } from "../src/procedures.ts";
 import { angle, crossing, graphLine, maxReversal, revisit } from "../../../src/shared/test-helpers.ts";
 
 const ap = new Airport(JSON.parse(readFileSync(new URL("../src/data/rjaa.json", import.meta.url), "utf8")));
@@ -168,9 +168,128 @@ for (const ref of ["24", "25", "26", "27", "31", "33"]) {
   }
 }
 
+// AIP AD 2.20 §1.4 (A388) — runway, entry, stand and movement-area checks across all 28 stands.
+const a388Forbidden = new Set([
+  "B", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9",
+  "F", "F1", "F2", "F3", "F4", "F5", "L",
+  "E", "E1", "E2", "E3", "E4", "E5", "U5",
+  "P", "P1", "P2", "P3", "P4", "Q", "Q4", "Q5", "Q6", "Q8",
+  "W4", "W5", "Y3", "Y4", "M3", "D3", "N1", "N3", "H4",
+]);
+if (plan(ap, { mode: "arr", flow: "S", runway: "16L", stand: "66", aircraft: "a388" }).length) {
+  failures++; console.log("A388 must reject RWY 16L");
+}
+if (plan(ap, { mode: "dep", flow: "N", runway: "34R", stand: "66", aircraft: "a388" }).length) {
+  failures++; console.log("A388 must reject RWY 34R");
+}
+if (plan(ap, { mode: "arr", flow: "S", runway: "16R", stand: "11", aircraft: "a388" }).length) {
+  failures++; console.log("A388 must reject non-approved stand 11");
+}
+if (plan(ap, { mode: "dep", flow: "S", runway: "16R", stand: "66", point: "A3", aircraft: "a388" }).length) {
+  failures++; console.log("A388 must reject non-120m entry A3 on 16R");
+}
+for (const ref of A388_STANDS) {
+  for (const [flow, rwy, lvp] of [["S", "16R", false], ["N", "34L", false], ["S", "16R", true]] as const) {
+    for (const mode of ["arr", "dep"] as const) {
+      const o = plan(ap, { mode, flow, runway: rwy, stand: ref, lvp, aircraft: "a388" })[0];
+      if (!o) { failures++; console.log(`A388 NO ROUTE ${mode} ${rwy} lvp=${lvp} spot ${ref}`); continue; }
+      const refs = o.steps.map((s) => s.ref).filter(Boolean);
+      const bad = refs.filter((r) => a388Forbidden.has(r));
+      if (bad.length) { failures++; console.log(`A388 FORBIDDEN ${mode} ${rwy} spot ${ref}: [${bad}] ${o.summary}`); }
+      if (revisit(graphLine(o.line, mode, ap.stand(ref)!))) {
+        failures++; console.log(`A388 REVISIT ${mode} ${rwy} lvp=${lvp} spot ${ref}: ${o.summary}`);
+      }
+      if (ref === "96" && !refs.includes("T9")) {
+        failures++; console.log(`A388 Spot 96 must use blue T9 (${mode} ${rwy}): ${o.summary}`);
+      }
+      if (ref === "709" && !refs.includes("N2")) {
+        failures++; console.log(`A388 Spot 709 must use N2 (${mode} ${rwy}): ${o.summary}`);
+      }
+      if (ref === "15" && !refs.includes("Q7")) {
+        failures++; console.log(`A388 Spot 15 must use Q7 (${mode} ${rwy}): ${o.summary}`);
+      }
+    }
+  }
+}
+
+// AIP AD 2.20 §1.5 (B747-8) — all 4 runways and 52 approved stands, avoiding hatched & tow-only areas.
+const b748Forbidden = new Set(["P", "P1", "P2", "P3", "P4", "T9", "Y3", "Y4", "W5", "Q5", "Q8", "D3", "N1", "M3"]);
+for (const badStand of ["11", "15", "66", "96", "150", "442", "601"]) {
+  if (plan(ap, { mode: "arr", flow: "S", runway: "16R", stand: badStand, aircraft: "b748" }).length) {
+    failures++; console.log(`B748 must reject non-approved stand ${badStand}`);
+  }
+}
+for (const ref of B748_STANDS) {
+  for (const [flow, rwy, lvp] of [["S", "16R", false], ["S", "16L", false], ["N", "34L", false], ["N", "34R", false], ["S", "16R", true]] as const) {
+    for (const mode of ["arr", "dep"] as const) {
+      const o = plan(ap, { mode, flow, runway: rwy, stand: ref, lvp, aircraft: "b748" })[0];
+      if (!o) { failures++; console.log(`B748 NO ROUTE ${mode} ${rwy} lvp=${lvp} spot ${ref}`); continue; }
+      const refs = o.steps.map((s) => s.ref).filter(Boolean);
+      const bad = refs.filter((r) => b748Forbidden.has(r));
+      if (bad.length) { failures++; console.log(`B748 FORBIDDEN ${mode} ${rwy} spot ${ref}: [${bad}] ${o.summary}`); }
+      if (revisit(graphLine(o.line, mode, ap.stand(ref)!))) {
+        failures++; console.log(`B748 REVISIT ${mode} ${rwy} lvp=${lvp} spot ${ref}: ${o.summary}`);
+      }
+    }
+  }
+}
+
+// AIP AD 2.20 §6 / §10 / §2.1 / AD 2.22 notices, T9 exclusivity, Y3/Y4 one-way, gateways & Ramp freqs.
+for (const f of FLOWS) {
+  for (const mode of ["arr", "dep"] as const) {
+    for (const rwy of mode === "arr" ? f.arr : f.dep) {
+      const o = plan(ap, { mode, flow: f.id, runway: rwy, stand: "96", aircraft: "std" })[0];
+      if (!o || o.steps.some((s) => s.ref === "T9")) {
+        failures++; console.log(`STD Spot 96 must never use A388-only T9 (${mode} ${rwy}): ${o?.summary}`);
+      }
+    }
+  }
+}
+for (const ref of ["421", "422", "423", "424", "425"]) {
+  const o = plan(ap, { mode: "arr", flow: "N", runway: "34L", stand: ref, aircraft: "std" })[0];
+  if (!o || o.steps.some((s) => s.ref === "Y3" || s.ref === "Y4")) {
+    failures++; console.log(`Arrival to ${ref} must never enter via one-way Y3/Y4: ${o?.summary}`);
+  }
+}
+const noticeChecks: [string, Parameters<typeof plan>[1], RegExp][] = [
+  ["A388 W/R/S1 90m sep", { mode: "arr", flow: "S", runway: "16R", stand: "26", aircraft: "a388" }, /90 m/],
+  ["A388 Spot 96 blue T9", { mode: "arr", flow: "S", runway: "16R", stand: "96", aircraft: "a388" }, /Taxilane T9/],
+  ["B748 K fence 10.5m", { mode: "dep", flow: "N", runway: "34R", stand: "67", aircraft: "b748" }, /10\.5 m/],
+  ["P1 <36m limit", { mode: "arr", flow: "S", runway: "16L", stand: "181", aircraft: "std" }, /< 36 m/],
+  ["GP HOLD on L/B9", { mode: "dep", flow: "N", runway: "34R", stand: "444", point: "B9", aircraft: "std" }, /GP HOLD/],
+  ["HS1 at B8", { mode: "dep", flow: "N", runway: "34R", stand: "61", aircraft: "std" }, /Hot Spot HS1/],
+  ["HS2 on 16L B6", { mode: "arr", flow: "S", runway: "16L", stand: "61", point: "B6R", aircraft: "std" }, /Hot Spot HS2/],
+  ["HS3 at E2/E3", { mode: "dep", flow: "S", runway: "16L", stand: "61", aircraft: "std" }, /Hot Spot HS3/],
+  ["HS4 at S6/S7", { mode: "dep", flow: "N", runway: "34L", stand: "150", aircraft: "std" }, /Hot Spot HS4/],
+  ["LVP ILS Critical Area", { mode: "arr", flow: "S", runway: "16R", stand: "61", lvp: true, aircraft: "std" }, /ILS CRITICAL AREA/],
+];
+for (const [label, req, re] of noticeChecks) {
+  const o = plan(ap, req)[0];
+  const joined = (o?.notices ?? []).map((n) => n.text.en).join("\n");
+  if (!o || !re.test(joined)) {
+    failures++; console.log(`MISSING NOTICE [${label}]: got ${joined || "none"}`);
+  }
+}
+const gwySet = new Set((ap.data.gateways ?? []).map((g) => g.r));
+for (const wantGwy of ["W6", "W7", "W8", "W9", "W11", "P1", "P2", "U5", "U6", "U7", "U8", "S6", "S7", "H1", "H2", "H3", "H4"]) {
+  if (!gwySet.has(wantGwy)) { failures++; console.log(`MISSING AIP GATEWAY ${wantGwy}`); }
+}
+for (const [standRef, gwyRef, wantFreq] of [
+  ["11", "W6", "121.6"],
+  ["45", "S1", "118.15"],
+  ["66", "S7", "118.15"],
+  ["61", "E6", "121.75"],
+  ["444", "U6", "121.75"],
+  ["709", "H2", "121.6"],
+] as const) {
+  if (rampFrequency(standRef, gwyRef) !== wantFreq) {
+    failures++; console.log(`BAD RAMP FREQ ${standRef}/${gwyRef}: got ${rampFrequency(standRef, gwyRef)}, want ${wantFreq}`);
+  }
+}
+
 if (failures) {
   console.log(`\n${failures} check(s) failed`);
   process.exitCode = 1;
 } else {
-  console.log(`all ${FLOWS.length * 2} flow/runway pairs + ${flowChecks.length} AIP chart checks route cleanly for ${Object.keys(sample).length} sample stands`);
+  console.log(`all ${FLOWS.length * 2} flow/runway pairs + ${flowChecks.length} AIP chart checks + A388 (${A388_STANDS.size} stands) + B747-8 (${B748_STANDS.size} stands) + AD notices pass`);
 }

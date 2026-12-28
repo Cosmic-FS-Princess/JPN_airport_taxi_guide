@@ -14,6 +14,10 @@ const b = createAirportBuilder({
 
 b.addTaxiways();
 
+// Connect T10 [676.9, 763.2] to T9's stand-96 lead-in end [692.9, 783.6] (OSM way 503384323)
+// so A380 reaches Spot 96 via blue Taxilane T9 while non-A380 reaches it via T10.
+b.applyManualLinks([{ a: [676.9, 763.2], b: [692.9, 783.6] }], 4);
+
 const runways = b.buildRunways([["16R", "34L"], ["16L", "34R"]]);
 
 // Bogus OSM nodes tagged ref=23/24 inside the 600 maintenance apron that shadow real T1 gates 23/24.
@@ -57,6 +61,7 @@ const AIP_STANDS: AipStand[] = [
   { ref: "84R", lat: "N35463546", lon: "E140232788", entryRef: "P4" },
   { ref: "88R", lat: "N35463996", lon: "E140232701", entryRef: "P3" },
   { ref: "92R", lat: "N35462814", lon: "E140233314", entryRef: "T10" },
+  { ref: "96", lat: "N35462375", lon: "E140233668", entryRef: "T9", override: true },
   { ref: "153", lat: "N35464330", lon: "E140231004", entryRef: "P2" },
   { ref: "181", lat: "N35465934", lon: "E140230960", entryRef: "P1" },
   { ref: "182", lat: "N35465832", lon: "E140230841", entryRef: "P1" },
@@ -100,13 +105,37 @@ for (const s of b.standsByRef.values()) {
 }
 
 // Apron gateways: "GWY" holding positions mark where the outer taxiway system
-// meets apron taxilanes (Ramp Control handover). Snap each to a graph node.
+// meets apron taxilanes (Ramp Control handover). Fix stale/shifted OSM gateway
+// tags (e.g. old W-3..W-9 shifted by one, U-2 on P2, U5-GTW typo) to match AIP
+// Japan RJAA AD 2.20 Taxiing Charts, and skip duplicate interior nodes.
+const SKIP_GATEWAY_NODES = new Set([
+  3614710384, // interior duplicate S-6 GWY deep inside apron
+  4920685922, // misplaced S-7 GWY on T7
+  4920686349, // non-existent Y-2 GWY on S
+  4937049624, // interior duplicate S-7 GWY deep inside apron
+]);
+const GATEWAY_REF_OVERRIDE: Record<number, string> = {
+  4937048904: "W4", // OSM tagged W-3 GWY on W4
+  4937048905: "W5", // OSM tagged W-4 GWY on W5
+  1828199162: "W5N",
+  1828199184: "W6", // OSM tagged W-5 GWY on W6
+  1828204817: "W7", // OSM tagged W-6 GWY on W7
+  4920686910: "W8", // OSM tagged W-7 GWY on W8
+  4920686944: "W9", // OSM tagged W-8 GWY on W9
+  1760402335: "W11", // OSM tagged W-9 GWY on W11
+  4937049632: "P2", // OSM tagged U-2 GWY on P2
+  9054870650: "U5", // OSM tagged U5-GTW on U5
+  9054859107: "U6", // OSM tagged U-7 GWY;U-6 GWY on U6
+  1760401917: "U7", // OSM tagged U-7 GWY;U-8 GWY on U7
+};
 const gateways: { r: string; p: XY; n?: number }[] = [];
 const seenGateway = new Set<string>();
 for (const n of b.pts) {
+  if (SKIP_GATEWAY_NODES.has(n.id)) continue;
   const raw = n.tags?.ref ?? "";
-  if (!/GWY/i.test(raw)) continue;
-  const ref = raw.replace(/\s*GWY.*/i, "").split(";")[0].trim();
+  const override = GATEWAY_REF_OVERRIDE[n.id];
+  if (!override && !/GWY/i.test(raw)) continue;
+  const ref = (override ?? raw.replace(/\s*GWY.*/i, "").split(";")[0].trim()).replace(/-/g, "");
   if (!ref) continue;
   const p = b.toXY(n.lat, n.lon);
   const key = `${ref}@${p[0]},${p[1]}`;
